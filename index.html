@@ -69,14 +69,19 @@
   #boost.warn { border-color: var(--red); }
   #msg { color: #c9ccd2; font-size: 14px; text-align: center; min-height: 15px; flex: none; font-weight: 500; letter-spacing: .5px; }
 
-  /* connect prompt: only while disconnected */
-  #prompt { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: rgba(6,6,7,.78); border-radius: 12px; }
-  body.live #prompt { display: none; }
-  #perr { color: #ff8a80; font-size: 16px; font-weight: 600; text-align: center; padding: 0 22px; max-width: 100%; word-break: break-word; min-height: 20px; user-select: text; -webkit-user-select: text; }
-  #prompt .pb { background: var(--red); color: #fff; border: 0; border-radius: 10px; padding: 13px 34px; font: inherit; font-size: 19px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; }
-  #prompt .pl { background: #1b1b1f; color: #e6e8ec; border: 1px solid #34343b; border-radius: 10px; padding: 12px 34px; font: inherit; font-size: 17px; font-weight: 600; letter-spacing: 2px; text-transform: uppercase; }
-  #prompt .pl:active { background: #26262b; }
-
+  /* start page: full screen until connected or skipped */
+  #start { position: absolute; inset: 0; z-index: 4; background: var(--ink); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 20px; text-align: center; }
+  body.live #start { display: none; }
+  .sbrand { font-weight: 700; letter-spacing: 6px; font-size: min(calc(var(--w) * 14), calc(var(--h) * 8)); line-height: 1; } .sbrand b { color: var(--red); font-weight: 700; }
+  .ssub { color: var(--mute); font-size: 14px; letter-spacing: 4px; font-weight: 500; margin-bottom: 14px; }
+  .sbtns { display: flex; flex-direction: column; gap: 12px; width: min(340px, 100%); }
+  #start .pb { background: var(--red); color: #fff; border: 0; border-radius: 12px; padding: 17px 20px; font: inherit; font-size: 20px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; }
+  #start .pl { background: #1b1b1f; color: #e6e8ec; border: 1px solid #34343b; border-radius: 12px; padding: 15px 20px; font: inherit; font-size: 18px; font-weight: 600; letter-spacing: 2px; text-transform: uppercase; }
+  #start button:active { filter: brightness(.8); }
+  #perr { color: #ff8a80; font-size: 16px; font-weight: 600; max-width: min(380px, 100%); word-break: break-word; min-height: 20px; user-select: text; -webkit-user-select: text; }
+  .shint { color: #6e737c; font-size: 14px; font-weight: 500; max-width: 320px; }
+  body.land #start { gap: 10px; } body.land .ssub { margin-bottom: 4px; } body.land .shint { display: none; }
+  body.land .sbtns { flex-direction: row; width: min(560px, 100%); } body.land .sbtns button { flex: 1; }
   /* menu sheet */
   #sheet { position: absolute; inset: 0; display: none; z-index: 5; }
   #sheet.open { display: block; }
@@ -112,10 +117,6 @@
   <section id="rpm" class="card">
     <svg id="arc" viewBox="0 0 300 240" preserveAspectRatio="xMidYMid meet"></svg>
     <div class="mid"><div id="gear" class="num dim">-</div><div id="rpmv" class="num">--</div><div class="lbl">RPM</div></div>
-    <div id="prompt">
-      <button class="pb" id="pConn">Connect</button>
-      <button class="pl" id="pDemo">Skip · demo mode</button>
-      <div id="perr"></div>
     </div>
   </section>
   <section id="boost" class="card g">
@@ -130,6 +131,16 @@
   </section>
 </main>
 <div id="msg"></div>
+<div id="start">
+  <div class="sbrand"><b>RALLI</b>ART</div>
+  <div class="ssub">BOOST · RPM · GEAR · SPEED</div>
+  <div class="sbtns">
+    <button class="pb" id="pConn">Connect to adapter</button>
+    <button class="pl" id="pDemo">Skip · demo mode</button>
+  </div>
+  <div id="perr"></div>
+  <div class="shint">Plug in the Veepeak, turn the ignition on, and close Car Scanner first.</div>
+</div>
 <div id="sheet">
   <div class="back" id="sBack"></div>
   <div class="panel">
