@@ -74,7 +74,8 @@
   body.live #prompt { display: none; }
   #perr { color: #ff8a80; font-size: 16px; font-weight: 600; text-align: center; padding: 0 22px; max-width: 100%; word-break: break-word; min-height: 20px; user-select: text; -webkit-user-select: text; }
   #prompt .pb { background: var(--red); color: #fff; border: 0; border-radius: 10px; padding: 13px 34px; font: inherit; font-size: 19px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; }
-  #prompt .pl { background: none; border: 0; color: #9aa0a9; font: inherit; font-size: 15px; font-weight: 500; letter-spacing: 1px; padding: 6px 12px; text-decoration: underline; text-underline-offset: 4px; }
+  #prompt .pl { background: #1b1b1f; color: #e6e8ec; border: 1px solid #34343b; border-radius: 10px; padding: 12px 34px; font: inherit; font-size: 17px; font-weight: 600; letter-spacing: 2px; text-transform: uppercase; }
+  #prompt .pl:active { background: #26262b; }
 
   /* menu sheet */
   #sheet { position: absolute; inset: 0; display: none; z-index: 5; }
@@ -113,7 +114,7 @@
     <div class="mid"><div id="gear" class="num dim">-</div><div id="rpmv" class="num">--</div><div class="lbl">RPM</div></div>
     <div id="prompt">
       <button class="pb" id="pConn">Connect</button>
-      <button class="pl" id="pDemo">try demo</button>
+      <button class="pl" id="pDemo">Skip · demo mode</button>
       <div id="perr"></div>
     </div>
   </section>
