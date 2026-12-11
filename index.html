@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#000000">
+<title>Ralliart Gauges</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: #000; color: #fff; font-family: -apple-system, system-ui, sans-serif; }
+  body { display: flex; flex-direction: column; padding: max(env(safe-area-inset-top), 12px) 12px max(env(safe-area-inset-bottom), 12px); }
+  .bar { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 10px; font-size: 16px; font-weight: 600; }
+  #status.ok { color: #3ddc84; } #status.bad { color: #ff5252; } #hz { color: #aaa; white-space: nowrap; }
+  .grid { flex: 1; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(3, 1fr); gap: 10px; min-height: 0; }
+  .g { background: #111; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .g.warn { background: #7a0000; }
+  .g .l { color: #bbb; font-size: 15px; font-weight: 700; letter-spacing: 1px; }
+  .g .v { font-size: 13vw; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .g .u { color: #888; font-size: 14px; }
+  .btns { display: flex; gap: 10px; margin-top: 10px; }
+  button { flex: 1; border: 0; border-radius: 12px; padding: 18px; font-size: 19px; font-weight: 700; color: #fff; background: #c00; }
+  button.alt { background: #333; flex: 0.6; }
+  #msg { color: #888; font-size: 12px; margin-top: 6px; min-height: 16px; text-align: center; }
+</style>
+</head>
+<body>
+<div class="bar"><span id="status" class="bad">Disconnected</span><span id="hz">0.0 Hz</span></div>
+<div class="grid" id="grid"></div>
+<div class="btns">
+  <button id="conn">Connect</button>
+  <button id="mock" class="alt">Demo</button>
+</div>
+<div id="msg"></div>
+
+<script>
+'use strict';
+// ---------- OBD definitions (same formulas as software/app/src/obd/pids.ts) ----------
+const PIDS = [
+  { key: 'rpm',     pid: '010C', bytes: 2, f: ([a, b]) => (a * 256 + b) / 4,           fast: true  },
+  { key: 'map',     pid: '010B', bytes: 1, f: ([a]) => a,                              fast: true  },
+  { key: 'tps',     pid: '0111', bytes: 1, f: ([a]) => a * 100 / 255,                  fast: true  },
+  { key: 'timing',  pid: '010E', bytes: 1, f: ([a]) => a / 2 - 64,                      fast: true  },
+  { key: 'coolant', pid: '0105', bytes: 1, f: ([a]) => a - 40,                         fast: false },
+  { key: 'iat',     pid: '010F', bytes: 1, f: ([a]) => a - 40,                         fast: false },
+  { key: 'baro',    pid: '0133', bytes: 1, f: ([a]) => a,                              fast: false },
+];
+const INIT = ['ATZ', 'ATE0', 'ATL0', 'ATS0', 'ATH0', 'ATSP6', '0100'];
+
+function parseMode01(pid, reply) {
+  const clean = reply.replace(/\s/g, '').toUpperCase();
+  const head = '41' + pid.slice(2);
+  const i = clean.indexOf(head);
+  if (i < 0) return null;
+  const data = clean.slice(i + head.length), out = [];
+  for (let k = 0; k + 1 < data.length; k += 2) out.push(parseInt(data.slice(k, k + 2), 16));
+  return out.some(Number.isNaN) ? null : out;
+}
+function supportedFrom(base, bytes) {
+  const s = new Set();
+  bytes.slice(0, 4).forEach((byte, bi) => {
+    for (let bit = 0; bit < 8; bit++)
+      if (byte & (0x80 >> bit)) s.add('01' + (base + bi * 8 + bit + 1).toString(16).toUpperCase().padStart(2, '0'));
+  });
+  return s;
+}
+
+// ---------- ELM327 command queue: one command at a time, wait for '>' ----------
+class Elm {
+  constructor(t, timeoutMs = 1500) { this.t = t; this.timeoutMs = timeoutMs; this.q = []; this.cur = null; this.buf = ''; t.onData = (c) => this.chunk(c); }
+  send(cmd) { return new Promise((resolve, reject) => { this.q.push({ cmd, resolve, reject, tries: 0 }); this.pump(); }); }
+  async init() { for (const c of INIT) await this.send(c); }
+  flush(why) {
+    clearTimeout(this.timer);
+    if (this.cur) this.cur.reject(new Error(why));
+    this.q.forEach((j) => j.reject(new Error(why)));
+    this.q = []; this.cur = null; this.buf = '';
+  }
+  pump() {
+    if (this.cur || !this.q.length) return;
+    const job = this.cur = this.q.shift();
+    this.buf = ''; job.tries++;
+    this.timer = setTimeout(() => this.timeout(), this.timeoutMs);
+    this.t.write(job.cmd + '\r').catch((e) => this.done(e));
+  }
+  chunk(c) {
+    if (!this.cur) return;
+    this.buf += c;
+    const i = this.buf.indexOf('>');
+    if (i >= 0) this.done(null, this.buf.slice(0, i).replace(/[\r\n]+/g, '\n').trim());
+  }
+  timeout() {
+    const job = this.cur; if (!job) return;
+    if (job.tries < 2) { this.cur = null; this.q.unshift(job); this.pump(); }
+    else this.done(new Error('timeout ' + job.cmd));
+  }
+  done(err, text = '') {
+    clearTimeout(this.timer);
+    const job = this.cur; this.cur = null;
+    if (job) err ? job.reject(err) : job.resolve(text);
+    this.pump();
+  }
+}
+
+// ---------- Transports: BLE (Web Bluetooth, runs in Bluefy on iPhone) and Demo ----------
+const OPT_SERVICES = [0xFFE0, 0xFFF0, 0xFFE5, 0x18F0, 0xFEE0, 'e7810a71-73ae-499d-8c15-faa9aef0c3f2',
+                      '49535343-fe7d-4ae5-8fa9-9fafd205e455', '0000fff0-0000-1000-8000-00805f9b34fb'];
+
+class BleTransport {
+  async connect() {
+    if (!navigator.bluetooth) throw new Error('No Web Bluetooth. On iPhone open this page in the Bluefy browser.');
+    // No name filter: Veepeak BLE shows up as "VEEPEAK" or "Veepeak BLE"; pick it from the list.
+    this.dev = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: OPT_SERVICES });
+    this.dev.addEventListener('gattserverdisconnected', () => this.onDisconnect && this.onDisconnect());
+    const server = await this.dev.gatt.connect();
+    // Don't hardcode UUIDs: find a characteristic that notifies and one that writes.
+    let notify = null, write = null;
+    for (const svc of await server.getPrimaryServices()) {
+      for (const ch of await svc.getCharacteristics()) {
+        const p = ch.properties;
+        if (!notify && (p.notify || p.indicate)) notify = ch;
+        if (!write && (p.write || p.writeWithoutResponse)) write = ch;
+      }
+      if (notify && write) break;
+    }
+    if (!notify || !write) throw new Error('Adapter has no notify/write characteristic');
+    this.write_ch = write;
+    const dec = new TextDecoder();
+    notify.addEventListener('characteristicvaluechanged', (e) => this.onData && this.onData(dec.decode(e.target.value)));
+    await notify.startNotifications();
+    this.name = this.dev.name || 'adapter';
+  }
+  async write(str) {
+    const data = new TextEncoder().encode(str);
+    for (let i = 0; i < data.length; i += 20) { // BLE packets are small; chunk to 20 bytes
+      const part = data.slice(i, i + 20);
+      if (this.write_ch.properties.writeWithoutResponse) await this.write_ch.writeValueWithoutResponse(part);
+      else await this.write_ch.writeValue(part);
+    }
+  }
+  async disconnect() { if (this.dev && this.dev.gatt.connected) this.dev.gatt.disconnect(); }
+}
+
+class DemoTransport { // fake ELM327 so the screen can be tested without the car
+  constructor() { this.t0 = Date.now(); this.name = 'demo'; }
+  async connect() { await sleep(300); }
+  async disconnect() { this.onDisconnect && this.onDisconnect(); }
+  async write(str) {
+    const cmd = str.trim().toUpperCase();
+    setTimeout(() => this.onData && this.onData(this.reply(cmd) + '\r\r>'), 25);
+  }
+  reply(cmd) {
+    const t = (Date.now() - this.t0) / 1000, hex = (n, w = 2) => Math.max(0, Math.round(n)).toString(16).toUpperCase().padStart(w, '0');
+    const rpm = 2500 + 2000 * Math.sin(t / 3), boostKpa = 101 + Math.max(0, 90 * Math.sin(t / 3));
+    switch (cmd) {
+      case 'ATDP': return 'ISO 15765-4 (CAN 11/500)';
+      case '0100': return '4100BE3FA813';
+      case '0120': return '4120803FA011';
+      case '0140': return '414044CC0000';
+      case '010C': return '410C' + hex(rpm * 4, 4);
+      case '010B': return '410B' + hex(boostKpa);
+      case '0133': return '413365';
+      case '0111': return '4111' + hex(20 + 15 * Math.sin(t / 3));
+      case '010E': return '410E' + hex((12 + 6 * Math.sin(t / 3) + 64) * 2);
+      case '0105': return '4105' + hex(90 + 40);
+      case '010F': return '410F' + hex(35 + 40);
+      default: return cmd.startsWith('AT') ? 'OK' : 'NO DATA';
+    }
+  }
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// ---------- UI ----------
+const GAUGES = [
+  { id: 'rpm',     label: 'RPM',      unit: 'rpm', d: 0, warn: (v) => v > 6800 },
+  { id: 'boost',   label: 'BOOST',    unit: 'psi', d: 1, warn: (v) => v > 22 },
+  { id: 'coolant', label: 'COOLANT',  unit: '°C',  d: 0, warn: (v) => v > 105 },
+  { id: 'iat',     label: 'IAT',      unit: '°C',  d: 0, warn: (v) => v > 60 },
+  { id: 'timing',  label: 'TIMING',   unit: '°',   d: 1 },
+  { id: 'tps',     label: 'THROTTLE', unit: '%',   d: 0 },
+];
+const grid = document.getElementById('grid');
+for (const g of GAUGES) {
+  grid.insertAdjacentHTML('beforeend',
+    `<div class="g" id="g-${g.id}"><div class="l">${g.label}</div><div class="v" id="v-${g.id}">--</div><div class="u">${g.unit}</div></div>`);
+}
+const $ = (id) => document.getElementById(id);
+function setStatus(text, ok) { $('status').textContent = text; $('status').className = ok ? 'ok' : 'bad'; }
+function msg(t) { $('msg').textContent = t || ''; }
+
+function render(v, hz) {
+  const out = { ...v };
+  if (v.map !== undefined && v.baro !== undefined) out.boost = (v.map - v.baro) * 0.145038;
+  for (const g of GAUGES) {
+    const val = out[g.id];
+    $('v-' + g.id).textContent = val === undefined ? '--' : val.toFixed(g.d);
+    $('g-' + g.id).classList.toggle('warn', val !== undefined && !!g.warn && g.warn(val));
+  }
+  $('hz').textContent = hz.toFixed(1) + ' Hz';
+}
+
+let link = null, wake = null;
+
+async function run(transport) {
+  setStatus('Connecting…', false); msg('');
+  const elm = new Elm(transport);
+  let running = true;
+  transport.onDisconnect = () => {
+    running = false; elm.flush('disconnected'); link = null;
+    setStatus('Disconnected', false); $('conn').textContent = 'Connect'; $('mock').disabled = false;
+    if (wake) { wake.release().catch(() => {}); wake = null; }
+  };
+  try {
+    await transport.connect();
+    await elm.init();
+    const supported = new Set();
+    for (const base of [0x00, 0x20, 0x40]) {
+      const pid = '01' + base.toString(16).toUpperCase().padStart(2, '0');
+      const bytes = parseMode01(pid, await elm.send(pid));
+      if (bytes) supportedFrom(base, bytes).forEach((p) => supported.add(p));
+    }
+    const proto = (await elm.send('ATDP')).replace(/^AUTO,\s*/, '');
+    link = { transport, elm, stop: () => { running = false; } };
+    setStatus('Connected – ' + proto, true);
+    $('conn').textContent = 'Disconnect'; $('mock').disabled = true;
+    try { wake = await navigator.wakeLock.request('screen'); } catch {}
+    poll(elm, supported, () => running);
+  } catch (e) {
+    running = false; elm.flush('failed');
+    try { await transport.disconnect(); } catch {}
+    link = null;
+    setStatus('Disconnected', false); msg(e.message || String(e));
+  }
+}
+
+// Fast PIDs every cycle, one slow PID per cycle (round robin). Read-only: only mode 01 requests.
+async function poll(elm, supported, alive) {
+  const v = {}; let n = 0, t = Date.now(), hz = 0, slowIdx = 0;
+  const list = PIDS.filter((p) => supported.has(p.pid));
+  while (alive()) {
+    const slow = list.filter((p) => !p.fast), batch = list.filter((p) => p.fast);
+    if (slow.length) batch.push(slow[slowIdx++ % slow.length]);
+    for (const p of batch) {
+      if (!alive()) return;
+      try {
+        const b = parseMode01(p.pid, await elm.send(p.pid));
+        if (b && b.length >= p.bytes) v[p.key] = p.f(b);
+        n++;
+      } catch { if (!alive()) return; }
+    }
+    const now = Date.now();
+    if (now - t >= 1000) { hz = n * 1000 / (now - t); n = 0; t = now; }
+    render(v, hz);
+  }
+}
+
+$('conn').onclick = () => (link ? link.transport.disconnect() : run(new BleTransport()));
+$('mock').onclick = () => { if (!link) run(new DemoTransport()); };
+document.addEventListener('visibilitychange', async () => {
+  if (link && document.visibilityState === 'visible') { try { wake = await navigator.wakeLock.request('screen'); } catch {} }
+});
+if (!navigator.bluetooth) msg('No Bluetooth here. On iPhone, open this page in the Bluefy browser. Demo still works.');
+</script>
+</body>
+</html>
