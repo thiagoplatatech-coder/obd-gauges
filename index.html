@@ -7,113 +7,108 @@
 <meta name="theme-color" content="#000000">
 <title>Ralliart Gauges</title>
 <style>
-  :root { --red: #e10600; --red2: #ff3b30; --ink: #0a0a0b; --card: #131316; --line: #26262b; --mute: #8b8f98; --silver: #c9ccd2; }
+  :root { --red: #e10600; --amber: #ffb000; --green: #19d36b; --ink: #050505; --card: #101013; --mute: #8b8f98; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
   html, body { margin: 0; height: 100%; background: var(--ink); color: #fff; overflow: hidden;
     font-family: "Arial Narrow", "Roboto Condensed", "Helvetica Neue", -apple-system, system-ui, sans-serif; }
-  body { height: 100dvh; width: 100%; max-width: 100vw; display: flex; flex-direction: column; gap: 8px;
-    padding: max(env(safe-area-inset-top), 10px) max(env(safe-area-inset-right), 12px) max(env(safe-area-inset-bottom), 10px) max(env(safe-area-inset-left), 12px);
-    background:
-      repeating-linear-gradient(45deg, rgba(255,255,255,.018) 0 2px, transparent 2px 6px),
-      radial-gradient(120% 60% at 50% 0%, #1b1011 0%, var(--ink) 60%); }
+  body { height: 100dvh; width: 100%; max-width: 100vw; display: flex; flex-direction: column; gap: 10px;
+    padding: max(env(safe-area-inset-top), 10px) max(env(safe-area-inset-right), 12px) max(env(safe-area-inset-bottom), 10px) max(env(safe-area-inset-left), 12px); }
+  /* MAX RPM: whole screen flashes red/black */
+  body.max { animation: flash .16s steps(1) infinite; }
+  @keyframes flash { 0% { background: var(--red); } 50% { background: #000; } }
+  body.max .card { background: transparent; }
 
-  /* header: italic wordmark + rally stripe */
-  header { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex: none; }
-  .brand { font-style: italic; font-weight: 900; font-size: 22px; letter-spacing: 2px; line-height: 1; }
-  .brand b { color: var(--red); } .brand small { display: block; font-size: 10px; letter-spacing: 3px; color: var(--mute); font-weight: 700; margin-top: 3px; font-style: normal; }
-  .stripes { flex: 1; height: 14px; margin: 0 4px; transform: skewX(-30deg);
-    background: repeating-linear-gradient(90deg, var(--red) 0 10px, transparent 10px 15px, #fff 15px 19px, transparent 19px 24px); opacity: .9;
-    -webkit-mask: linear-gradient(90deg, transparent, #000 25%); mask: linear-gradient(90deg, transparent, #000 25%); }
-  .conn { text-align: right; font-size: 12px; color: var(--silver); font-weight: 700; letter-spacing: .5px; flex: none; }
-  .conn div { display: flex; align-items: center; justify-content: flex-end; gap: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #dot { width: 9px; height: 9px; border-radius: 50%; background: #5a1d1d; flex: none; } #dot.on { background: #3ddc84; box-shadow: 0 0 8px #3ddc84; }
-  #hz { color: var(--mute); font-weight: 600; }
+  header { display: flex; align-items: center; justify-content: space-between; flex: none; gap: 8px; }
+  .brand { font-style: italic; font-weight: 900; font-size: 18px; letter-spacing: 2px; } .brand b { color: var(--red); } body.max .brand b { color: #fff; }
+  #hot { display: none; background: var(--red); color: #fff; font-weight: 900; font-size: 12px; letter-spacing: 2px; padding: 3px 8px; border-radius: 4px; font-style: italic; }
+  #hot.on { display: block; animation: flash .5s steps(1) infinite; }
+  .conn { display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 700; color: #c9ccd2; }
+  #dot { width: 10px; height: 10px; border-radius: 50%; background: #5a1d1d; } #dot.on { background: var(--green); box-shadow: 0 0 8px var(--green); }
 
-  main { flex: 1; min-height: 0; display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1.55fr) auto auto;
-    grid-template-areas: "tach" "boost" "tiles"; }
-  .card { background: linear-gradient(180deg, #17171b, var(--card)); border: 1px solid var(--line); border-radius: 14px; position: relative; }
+  /* shift lights */
+  #leds { display: grid; grid-template-columns: repeat(12, 1fr); gap: 5px; flex: none; }
+  #leds i { height: 24px; border-radius: 4px; background: #1a1a1d; transform: skewX(-14deg); }
+  #leds i.on.g { background: var(--green); box-shadow: 0 0 10px var(--green); }
+  #leds i.on.a { background: var(--amber); box-shadow: 0 0 10px var(--amber); }
+  #leds i.on.r { background: var(--red); box-shadow: 0 0 12px var(--red); }
+  body.max #leds i { background: #fff; box-shadow: 0 0 14px #fff; }
 
-  /* tach */
-  #tachwrap { grid-area: tach; min-height: 0; min-width: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
-  #tachwrap::before { content: ""; position: absolute; inset: 0; border-radius: 14px; opacity: 0; transition: opacity .1s;
-    box-shadow: inset 0 0 40px 4px var(--red); }
-  #tachwrap.shift::before { opacity: .9; animation: blink .18s steps(2) infinite; }
-  @keyframes blink { 50% { opacity: .15; } }
-  #tach { height: 100%; width: 100%; max-height: 100%; min-width: 0; }
-  #tach .track { fill: none; stroke: #232329; stroke-width: 13; stroke-linecap: butt; }
-  #tach .zone { fill: none; stroke: #4a0d0a; stroke-width: 13; }
-  #tach .fill { fill: none; stroke: var(--red); stroke-width: 13; transition: stroke-dasharray .12s linear; filter: drop-shadow(0 0 5px rgba(225,6,0,.65)); }
-  .tick { stroke: var(--silver); stroke-width: 2; } .tick.minor { stroke: #555a63; stroke-width: 1.5; } .tick.red { stroke: var(--red2); }
-  .tl { fill: var(--silver); font-size: 13px; font-weight: 800; font-style: italic; text-anchor: middle; dominant-baseline: middle; } .tl.red { fill: var(--red2); }
-  .rpmbox { position: absolute; left: 50%; top: 62%; transform: translate(-50%, -50%); text-align: center; pointer-events: none; }
-  #rpmv { font-size: min(17vw, 8dvh); font-weight: 900; font-style: italic; font-variant-numeric: tabular-nums; line-height: 1; letter-spacing: -1px; }
-  .rpmbox small { display: block; color: var(--mute); font-size: 11px; letter-spacing: 4px; font-weight: 800; margin-top: 2px; }
+  main { flex: 1; min-height: 0; display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto; grid-template-areas: "rpm rpm" "boost speed"; }
+  .card { background: var(--card); border-radius: 16px; }
+  .big { font-weight: 900; font-style: italic; font-variant-numeric: tabular-nums; line-height: 1; letter-spacing: -1px; }
+  .lbl { color: var(--mute); font-size: 13px; letter-spacing: 3px; font-weight: 800; }
 
-  /* boost */
-  #boost { grid-area: boost; padding: 8px 14px 12px; }
-  .bhead { display: grid; grid-template-columns: 1fr auto; align-items: end; }
-  .bl { display: flex; flex-direction: column; gap: 4px; }
-  .lbl { color: var(--mute); font-size: 12px; letter-spacing: 3px; font-weight: 800; }
-  .bnum { font-size: min(14vw, 7dvh); font-weight: 900; font-style: italic; font-variant-numeric: tabular-nums; line-height: 1; }
-  .bnum small, .tv small { font-size: 13px; font-style: normal; color: var(--mute); margin-left: 4px; font-weight: 700; letter-spacing: 1px; }
-  .pk { color: var(--mute); font-size: 12px; font-weight: 700; letter-spacing: 1px; } .pk b { color: var(--silver); }
-  .bbar { position: relative; height: 16px; margin-top: 8px; background: #1d1d22; border-radius: 3px; overflow: hidden; }
-  .bbar #bfill { position: absolute; top: 0; bottom: 0; background: linear-gradient(90deg, #8d0a05, var(--red)); transition: left .12s linear, width .12s linear; }
-  .bbar #bfill.vac { background: linear-gradient(90deg, #5d6470, #9aa1ad); } .bbar #bfill.hot { background: #ff7a00; }
-  .bbar .zero { position: absolute; top: 0; bottom: 0; width: 2px; background: #fff; opacity: .8; }
-  #bpk { position: absolute; top: 0; bottom: 0; width: 3px; background: #fff; box-shadow: 0 0 6px #fff; }
-  .scale { display: flex; justify-content: space-between; color: #5d626b; font-size: 10px; font-weight: 700; margin-top: 3px; }
-  .warn { border-color: var(--red) !important; box-shadow: 0 0 0 1px var(--red), 0 0 16px rgba(225,6,0,.5); }
+  /* RPM gauge in the middle, gear inside it */
+  #rpm { grid-area: rpm; position: relative; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  #arc { position: absolute; inset: 6px; width: calc(100% - 12px); height: calc(100% - 12px); }
+  #arc .track { fill: none; stroke: #1f1f24; stroke-width: 14; } #arc .zone { fill: none; stroke: #4a0d0a; stroke-width: 14; }
+  #arc .fill { fill: none; stroke: var(--red); stroke-width: 14; transition: stroke-dasharray .1s linear; filter: drop-shadow(0 0 5px rgba(225,6,0,.6)); }
+  body.max #arc .fill { stroke: #fff; filter: none; }
+  .mid { position: relative; text-align: center; margin-top: 4%; }
+  #gear { font-size: min(38vw, 19dvh); font-weight: 900; font-style: italic; line-height: .85; font-variant-numeric: tabular-nums; }
+  #gear.dim { color: #34343a; }
+  #gear.cal { font-size: min(8vw, 4.2dvh); line-height: 1.25; color: var(--amber); letter-spacing: 1px; }
+  #rpmv { font-size: min(15vw, 7.5dvh); margin-top: 6px; }
 
-  /* tiles */
-  #tiles { grid-area: tiles; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-  .tile { background: linear-gradient(180deg, #17171b, var(--card)); border: 1px solid var(--line); border-radius: 12px; padding: 8px 8px 9px; text-align: center; }
-  .tl2 { color: var(--mute); font-size: 10px; letter-spacing: 2px; font-weight: 800; }
-  .tv { font-size: min(8.4vw, 4.2dvh); font-weight: 900; font-style: italic; font-variant-numeric: tabular-nums; margin: 2px 0 5px; line-height: 1.1; white-space: nowrap; }
-  .tv small { margin-left: 1px; font-size: 11px; }
-  .meter { height: 4px; background: #1f1f24; border-radius: 2px; overflow: hidden; } .meter i { display: block; height: 100%; width: 0; background: var(--silver); transition: width .2s; }
-  .tile.warn .meter i { background: var(--red2); }
+  .g { padding: 10px 14px 12px; position: relative; }
+  .g .num { font-size: min(14.5vw, 8dvh); margin: 4px 0 2px; }
+  .g .num small { font-size: 13px; letter-spacing: 3px; color: var(--mute); font-style: normal; font-weight: 800; margin-left: 4px; }
+  #boost { grid-area: boost; } #speed { grid-area: speed; }
+  .bbar { position: relative; height: 12px; background: #1d1d22; border-radius: 3px; overflow: hidden; margin-top: 8px; }
+  #bfill { position: absolute; top: 0; bottom: 0; background: var(--red); transition: left .1s linear, width .1s linear; }
+  #bfill.vac { background: #8d939e; } #bfill.hot { background: var(--amber); }
+  .zero { position: absolute; top: 0; bottom: 0; width: 2px; background: #fff; opacity: .85; }
+  #bpk { position: absolute; top: 0; bottom: 0; width: 4px; background: #fff; }
+  .pk { color: var(--mute); font-size: 11px; font-weight: 700; letter-spacing: 1px; margin-top: 5px; } .pk b { color: #d8dbe0; }
+  #boost.warn { outline: 2px solid var(--red); }
+  #speed .pk { visibility: hidden; }
 
-  /* controls */
   footer { flex: none; display: flex; gap: 8px; }
-  button { border: 0; border-radius: 12px; padding: 15px; font: inherit; font-size: 16px; font-weight: 900; font-style: italic; letter-spacing: 2px; color: #fff; background: var(--red); flex: 1; }
+  button { border: 0; border-radius: 12px; padding: 14px 6px; font: inherit; font-size: 15px; font-weight: 900; font-style: italic; letter-spacing: 1.5px; color: #fff; background: var(--red); flex: 1.3; }
   button:active { filter: brightness(.8); } button:disabled { opacity: .35; }
-  button.alt { background: #26262b; flex: .45; } button.sm { flex: .22; }
-  #msg { color: var(--mute); font-size: 11px; text-align: center; min-height: 13px; flex: none; margin-top: -3px; }
+  button.alt { background: #26262b; flex: .6; }
+  #msg { color: var(--mute); font-size: 11px; text-align: center; min-height: 13px; flex: none; margin-top: -4px; }
 
-  /* landscape: tach left, everything else right */
+  /* landscape: boost | RPM + gear | speed */
   @media (orientation: landscape) and (max-height: 520px) {
-    main { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); grid-template-rows: auto 1fr; grid-template-areas: "tach boost" "tach tiles"; }
-    #tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .stripes { display: none; }
-    .rpmbox { top: 60%; } #rpmv { font-size: min(11vw, 14dvh); }
-    .bnum { font-size: min(8vw, 10dvh); } .tv { font-size: min(5vw, 7dvh); }
-    footer button { padding: 10px; }
+    main { grid-template-columns: minmax(0, .8fr) minmax(0, 1.5fr) minmax(0, .8fr); grid-template-rows: 1fr; grid-template-areas: "boost rpm speed"; }
+    #leds i { height: 16px; } #gear { font-size: min(26vw, 46dvh); } #rpmv { font-size: min(8vw, 13dvh); }
+    .g { display: flex; flex-direction: column; justify-content: center; } .g .num { font-size: min(10vw, 22dvh); }
+    footer button { padding: 8px 6px; } header { margin-bottom: -4px; }
   }
 </style>
 </head>
 <body>
 <header>
-  <div class="brand"><b>RALLI</b>ART<small>BOOST · 4B11T</small></div>
-  <div class="stripes"></div>
-  <div class="conn"><div><span id="dot"></span><span id="status">Disconnected</span></div><div id="hz">0.0 Hz</div></div>
+  <div class="brand"><b>RALLI</b>ART</div>
+  <div id="hot">HOT</div>
+  <div class="conn"><span id="dot"></span><span id="status">Disconnected</span></div>
 </header>
+<div id="leds"></div>
 <main>
-  <section id="tachwrap" class="card">
-    <svg id="tach" viewBox="0 22 300 216" preserveAspectRatio="xMidYMid meet"></svg>
-    <div class="rpmbox"><div id="rpmv">--</div><small>RPM</small></div>
+  <section id="rpm" class="card">
+    <svg id="arc" viewBox="0 0 300 240" preserveAspectRatio="xMidYMid meet"></svg>
+    <div class="mid"><div id="gear" class="dim">-</div><div class="big" id="rpmv">--</div><div class="lbl">RPM</div></div>
   </section>
-  <section id="boost" class="card">
-    <div class="bhead"><div class="bl"><span class="lbl">BOOST</span><span class="pk">PEAK <b id="bpkv">0.0</b> · tap to clear</span></div><span class="bnum"><span id="bv">--</span><small>PSI</small></span></div>
+  <section id="boost" class="card g">
+    <div class="lbl">BOOST</div>
+    <div class="big num"><span id="bv">--</span><small>PSI</small></div>
     <div class="bbar"><div id="bfill" style="left:28.6%;width:0"></div><div class="zero" style="left:28.6%"></div><div id="bpk" style="left:28.6%"></div></div>
-    <div class="scale"><span>-10</span><span>0</span><span>10</span><span>20</span><span>25</span></div>
+    <div class="pk">PEAK <b id="bpkv">0.0</b></div>
   </section>
-  <section id="tiles"></section>
+  <section id="speed" class="card g">
+    <div class="lbl">SPEED</div>
+    <div class="big num"><span id="sv">--</span><small id="su">MPH</small></div>
+    <div class="pk">&nbsp;</div>
+  </section>
 </main>
 <div id="msg"></div>
 <footer>
   <button id="conn">CONNECT</button>
   <button id="mock" class="alt">DEMO</button>
-  <button id="units" class="alt sm">°F</button>
+  <button id="cal" class="alt">CAL</button>
+  <button id="units" class="alt">MPH</button>
 </footer>
 
 <script>
@@ -128,6 +123,7 @@ const PIDS = [
   { key: 'coolant', pid: '0105', bytes: 1, f: ([a]) => a - 40,                         fast: false },
   { key: 'iat',     pid: '010F', bytes: 1, f: ([a]) => a - 40,                         fast: false },
   { key: 'baro',    pid: '0133', bytes: 1, f: ([a]) => a,                              fast: false },
+  { key: 'speed',   pid: '010D', bytes: 1, f: ([a]) => a,                              fast: true  },
 ];
 const INIT = ['ATZ', 'ATE0', 'ATL0', 'ATS0', 'ATH0', 'ATSP6', '0100'];
 
@@ -225,6 +221,7 @@ class BleTransport {
   async disconnect() { if (this.dev && this.dev.gatt.connected) this.dev.gatt.disconnect(); }
 }
 
+const DEMO_RATIOS = [100, 60, 42, 32, 26, 21];
 class DemoTransport { // fake ELM327 so the screen can be tested without the car
   constructor() { this.t0 = Date.now(); this.name = 'demo'; }
   async connect() { await sleep(300); }
@@ -245,6 +242,7 @@ class DemoTransport { // fake ELM327 so the screen can be tested without the car
       case '010B': return '410B' + hex(boostKpa);
       case '0133': return '413365';
       case '0111': return '4111' + hex(25 + 20 * sn);
+      case '010D': return '410D' + hex(rpm / DEMO_RATIOS[Math.floor(t / 3.5) % 6]);
       case '010E': return '410E' + hex((12 + 8 * sn + 64) * 2);
       case '0105': return '4105' + hex(90 + 40);
       case '010F': return '410F' + hex(35 + 40);
@@ -257,86 +255,98 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ---------- UI ----------
 const $ = (id) => document.getElementById(id);
-const unitF = { v: localStorage.getItem('unit') === 'C' ? 'C' : 'F' };
-const temp = (c) => (unitF.v === 'F' ? c * 9 / 5 + 32 : c);
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
-
-// Tach: 270-degree arc, 0..8000 rpm, redline zone from 6500.
-const RPM_MAX = 8000, RPM_RED = 6500, CX = 150, CY = 150, R = 118;
-const pt = (deg, r = R) => [CX + r * Math.cos(deg * Math.PI / 180), CY + r * Math.sin(deg * Math.PI / 180)];
-const arcPath = (f0, f1, r = R) => {
-  const a0 = 135 + 270 * f0, a1 = 135 + 270 * f1, [x0, y0] = pt(a0, r), [x1, y1] = pt(a1, r);
-  return `M${x0.toFixed(2)} ${y0.toFixed(2)}A${r} ${r} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;
-};
-(function buildTach() {
-  let ticks = '';
-  for (let k = 0; k <= 8; k++) {
-    const a = 135 + 270 * (k * 1000 / RPM_MAX), [x0, y0] = pt(a, R - 17), [x1, y1] = pt(a, R - 5), [tx, ty] = pt(a, R - 31);
-    ticks += `<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" class="tick ${k * 1000 >= RPM_RED ? 'red' : ''}"/>` +
-             `<text x="${tx}" y="${ty}" class="tl ${k * 1000 >= RPM_RED ? 'red' : ''}">${k}</text>`;
-  }
-  for (let k = 0; k < 8; k++) { // minor ticks
-    const a = 135 + 270 * ((k * 1000 + 500) / RPM_MAX), [x0, y0] = pt(a, R - 11), [x1, y1] = pt(a, R - 5);
-    ticks += `<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" class="tick minor"/>`;
-  }
-  $('tach').innerHTML =
-    `<path d="${arcPath(0, 1)}" class="track"/>` +
-    `<path d="${arcPath(RPM_RED / RPM_MAX, 1)}" class="zone"/>` +
-    `<path id="rpmArc" d="${arcPath(0, 1)}" class="fill" pathLength="100" stroke-dasharray="0 100"/>` + ticks;
-})();
-
-const TILES = [
-  { id: 'coolant', label: 'COOLANT', temp: true, lo: 40, hi: 120, warn: (c) => c > 105 },
-  { id: 'iat',     label: 'INTAKE',  temp: true, lo: 0,  hi: 80,  warn: (c) => c > 60 },
-  { id: 'timing',  label: 'TIMING',  unit: '°',  d: 1, lo: -10, hi: 40 },
-  { id: 'tps',     label: 'THROTTLE', unit: '%', d: 0, lo: 0, hi: 100 },
-];
-$('tiles').innerHTML = TILES.map((t) =>
-  `<div class="tile" id="t-${t.id}"><div class="tl2">${t.label}</div><div class="tv"><span id="tv-${t.id}">--</span><small id="tu-${t.id}">${t.temp ? '°' + unitF.v : t.unit}</small></div><div class="meter"><i id="tm-${t.id}"></i></div></div>`).join('');
-
+const RPM_MAX = 8000, RPM_RED = 6500;   // arc scale, start of redline zone
+const RPM_FLASH = 6800;                 // screen flashes at or above this (placeholder: set to your shift point)
+const LED_FROM = 3500, LED_TO = 6800, N_LEDS = 12;
 const BOOST_MIN = -10, BOOST_MAX = 25, ZERO = (0 - BOOST_MIN) / (BOOST_MAX - BOOST_MIN);
-let peak = null;
+const HOT_COOLANT_C = 105, HOT_IAT_C = 60;
+let mph = localStorage.getItem('speedUnit') !== 'KMH';
+
+// RPM arc (270 degrees)
+const CX = 150, CY = 125, R = 112;
+const pt = (deg, r = R) => [CX + r * Math.cos(deg * Math.PI / 180), CY + r * Math.sin(deg * Math.PI / 180)];
+const arcPath = (f0, f1) => {
+  const a0 = 135 + 270 * f0, a1 = 135 + 270 * f1, [x0, y0] = pt(a0), [x1, y1] = pt(a1);
+  return `M${x0.toFixed(2)} ${y0.toFixed(2)}A${R} ${R} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;
+};
+$('arc').innerHTML = `<path d="${arcPath(0, 1)}" class="track"/><path d="${arcPath(RPM_RED / RPM_MAX, 1)}" class="zone"/>` +
+  `<path id="rpmArc" d="${arcPath(0, 1)}" class="fill" pathLength="100" stroke-dasharray="0 100"/>`;
+$('leds').innerHTML = Array.from({ length: N_LEDS }, (_, i) => `<i class="${i < 5 ? 'g' : i < 9 ? 'a' : 'r'}"></i>`).join('');
+const leds = [...document.querySelectorAll('#leds i')];
+
+// ---- gear estimate: rpm per km/h is ~constant in each gear (dual clutch, little slip) ----
+let ratios = JSON.parse(localStorage.getItem('gearRatios') || 'null');
+let cal = null;            // { step, got[] } while calibrating
+let rSmooth = null;        // smoothed live ratio
+function gearOf(rpm, kmh, table) {
+  if (kmh === undefined || rpm === undefined) return null;
+  if (kmh < 8) return 'N';
+  if (!table) return '-';
+  const r = rpm / kmh;
+  let best = -1, bd = 1;
+  table.forEach((g, i) => { const d = Math.abs(r - g) / g; if (d < bd) { bd = d; best = i; } });
+  return bd < 0.09 ? String(best + 1) : '-';
+}
 
 function render(v, hz) {
-  // tach
-  const rpm = v.rpm, f = rpm === undefined ? 0 : clamp01(rpm / RPM_MAX);
-  $('rpmArc').setAttribute('stroke-dasharray', `${f * 100} 100`);
+  const rpm = v.rpm, kmh = v.speed;
+  // RPM arc, number, shift lights, max flash
+  $('rpmArc').setAttribute('stroke-dasharray', `${(rpm === undefined ? 0 : clamp01(rpm / RPM_MAX)) * 100} 100`);
   $('rpmv').textContent = rpm === undefined ? '--' : Math.round(rpm);
-  $('tachwrap').classList.toggle('shift', rpm !== undefined && rpm >= RPM_RED);
+  leds.forEach((el, i) => el.classList.toggle('on', rpm !== undefined && rpm >= LED_FROM + (i * (LED_TO - LED_FROM)) / N_LEDS));
+  document.body.classList.toggle('max', rpm !== undefined && rpm >= RPM_FLASH);
+  // speed
+  $('sv').textContent = kmh === undefined ? '--' : Math.round(mph ? kmh * 0.621371 : kmh);
+  // gear / calibration
+  const g = $('gear');
+  if (rpm !== undefined && kmh >= 8) { const r = rpm / kmh; rSmooth = rSmooth === null ? r : rSmooth * 0.8 + r * 0.2; } else rSmooth = null;
+  if (cal) {
+    g.className = 'cal';
+    g.innerHTML = `CAL<br>GEAR ${cal.step + 1}<br>hold gear, tap here`;
+  } else {
+    const demo = link && link.transport.name === 'demo';
+    const gv = gearOf(rpm, kmh, demo ? DEMO_RATIOS : ratios);
+    g.textContent = gv === null ? '-' : gv;
+    g.className = gv && gv !== '-' && gv !== 'N' ? '' : 'dim';
+  }
   // boost
   const b = v.map !== undefined && v.baro !== undefined ? (v.map - v.baro) * 0.145038 : undefined;
   if (b !== undefined) {
     if (peak === null || b > peak) peak = b;
     const p = clamp01((b - BOOST_MIN) / (BOOST_MAX - BOOST_MIN)), el = $('bfill');
-    el.style.left = Math.min(p, ZERO) * 100 + '%';
-    el.style.width = Math.abs(p - ZERO) * 100 + '%';
+    el.style.left = Math.min(p, ZERO) * 100 + '%'; el.style.width = Math.abs(p - ZERO) * 100 + '%';
     el.className = b < 0 ? 'vac' : (b > 22 ? 'hot' : '');
     $('bv').textContent = b.toFixed(1);
     $('bpk').style.left = clamp01((peak - BOOST_MIN) / (BOOST_MAX - BOOST_MIN)) * 100 + '%';
     $('bpkv').textContent = Math.max(peak, 0).toFixed(1);
   }
   $('boost').classList.toggle('warn', b !== undefined && b > 22);
-  // tiles
-  for (const t of TILES) {
-    const raw = v[t.id], el = $('t-' + t.id);
-    if (raw === undefined) continue;
-    $('tv-' + t.id).textContent = (t.temp ? temp(raw) : raw).toFixed(t.temp ? 0 : t.d);
-    $('tm-' + t.id).style.width = clamp01((raw - t.lo) / (t.hi - t.lo)) * 100 + '%';
-    el.classList.toggle('warn', !!t.warn && t.warn(raw));
-  }
-  $('hz').textContent = hz.toFixed(1) + ' Hz';
+  // only speak up when something is hot
+  const hot = (v.coolant !== undefined && v.coolant > HOT_COOLANT_C) ? 'COOLANT HOT' : (v.iat !== undefined && v.iat > HOT_IAT_C) ? 'INTAKE HOT' : '';
+  $('hot').textContent = hot; $('hot').classList.toggle('on', !!hot);
 }
 
+let peak = null;
 function setStatus(text, ok) { $('status').textContent = text; $('dot').className = ok ? 'on' : ''; }
 function msg(t) { $('msg').textContent = t || ''; }
 
 $('boost').onclick = () => { peak = null; $('bpkv').textContent = '0.0'; $('bpk').style.left = ZERO * 100 + '%'; };
-$('units').onclick = () => {
-  unitF.v = unitF.v === 'F' ? 'C' : 'F'; localStorage.setItem('unit', unitF.v);
-  $('units').textContent = '°' + unitF.v;
-  TILES.filter((t) => t.temp).forEach((t) => { $('tu-' + t.id).textContent = '°' + unitF.v; });
+$('units').onclick = () => { mph = !mph; localStorage.setItem('speedUnit', mph ? 'MPH' : 'KMH'); $('units').textContent = mph ? 'MPH' : 'KMH'; $('su').textContent = mph ? 'MPH' : 'KMH'; };
+$('units').textContent = $('su').textContent = mph ? 'MPH' : 'KMH';
+
+// Calibration: drive steady in each gear, tap the gear area to save its ratio. Have a passenger do the tapping.
+$('cal').onclick = () => {
+  if (cal) { cal = null; msg('Calibration cancelled'); return; }
+  if (!link) { msg('Connect first, then calibrate while driving (passenger taps).'); return; }
+  cal = { step: 0, got: [] }; msg('Passenger only: hold each gear steady above 10 mph, then tap the big gear area.');
 };
-$('units').textContent = '°' + unitF.v;
+$('gear').onclick = () => {
+  if (!cal) return;
+  if (rSmooth === null) { msg('Speed too low or no data. Keep a steady speed in the gear.'); return; }
+  cal.got.push(rSmooth); cal.step++;
+  if (cal.step >= 6) { ratios = cal.got; localStorage.setItem('gearRatios', JSON.stringify(ratios)); cal = null; msg('Gears saved'); }
+};
 
 let link = null, wake = null;
 
@@ -345,8 +355,9 @@ async function run(transport) {
   const elm = new Elm(transport);
   let running = true;
   transport.onDisconnect = () => {
-    running = false; elm.flush('disconnected'); link = null;
+    running = false; elm.flush('disconnected'); link = null; cal = null;
     setStatus('Disconnected', false); $('conn').textContent = 'CONNECT'; $('mock').disabled = false;
+    document.body.classList.remove('max');
     if (wake) { wake.release().catch(() => {}); wake = null; }
   };
   try {
