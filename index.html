@@ -2,38 +2,122 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no, interactive-widget=resizes-content">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#000000">
 <title>Ralliart Gauges</title>
 <style>
-  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body { margin: 0; height: 100%; background: #000; color: #fff; font-family: -apple-system, system-ui, sans-serif; }
-  body { display: flex; flex-direction: column; padding: max(env(safe-area-inset-top), 12px) 12px max(env(safe-area-inset-bottom), 12px); }
-  .bar { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 10px; font-size: 16px; font-weight: 600; }
-  #status.ok { color: #3ddc84; } #status.bad { color: #ff5252; } #hz { color: #aaa; white-space: nowrap; }
-  .grid { flex: 1; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(3, 1fr); gap: 10px; min-height: 0; }
-  .g { background: #111; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-  .g.warn { background: #7a0000; }
-  .g .l { color: #bbb; font-size: 15px; font-weight: 700; letter-spacing: 1px; }
-  .g .v { font-size: 13vw; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
-  .g .u { color: #888; font-size: 14px; }
-  .btns { display: flex; gap: 10px; margin-top: 10px; }
-  button { flex: 1; border: 0; border-radius: 12px; padding: 18px; font-size: 19px; font-weight: 700; color: #fff; background: #c00; }
-  button.alt { background: #333; flex: 0.6; }
-  #msg { color: #888; font-size: 12px; margin-top: 6px; min-height: 16px; text-align: center; }
+  :root { --red: #e10600; --red2: #ff3b30; --ink: #0a0a0b; --card: #131316; --line: #26262b; --mute: #8b8f98; --silver: #c9ccd2; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+  html, body { margin: 0; height: 100%; background: var(--ink); color: #fff; overflow: hidden;
+    font-family: "Arial Narrow", "Roboto Condensed", "Helvetica Neue", -apple-system, system-ui, sans-serif; }
+  body { height: 100dvh; width: 100%; max-width: 100vw; display: flex; flex-direction: column; gap: 8px;
+    padding: max(env(safe-area-inset-top), 10px) max(env(safe-area-inset-right), 12px) max(env(safe-area-inset-bottom), 10px) max(env(safe-area-inset-left), 12px);
+    background:
+      repeating-linear-gradient(45deg, rgba(255,255,255,.018) 0 2px, transparent 2px 6px),
+      radial-gradient(120% 60% at 50% 0%, #1b1011 0%, var(--ink) 60%); }
+
+  /* header: italic wordmark + rally stripe */
+  header { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex: none; }
+  .brand { font-style: italic; font-weight: 900; font-size: 22px; letter-spacing: 2px; line-height: 1; }
+  .brand b { color: var(--red); } .brand small { display: block; font-size: 10px; letter-spacing: 3px; color: var(--mute); font-weight: 700; margin-top: 3px; font-style: normal; }
+  .stripes { flex: 1; height: 14px; margin: 0 4px; transform: skewX(-30deg);
+    background: repeating-linear-gradient(90deg, var(--red) 0 10px, transparent 10px 15px, #fff 15px 19px, transparent 19px 24px); opacity: .9;
+    -webkit-mask: linear-gradient(90deg, transparent, #000 25%); mask: linear-gradient(90deg, transparent, #000 25%); }
+  .conn { text-align: right; font-size: 12px; color: var(--silver); font-weight: 700; letter-spacing: .5px; flex: none; }
+  .conn div { display: flex; align-items: center; justify-content: flex-end; gap: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #dot { width: 9px; height: 9px; border-radius: 50%; background: #5a1d1d; flex: none; } #dot.on { background: #3ddc84; box-shadow: 0 0 8px #3ddc84; }
+  #hz { color: var(--mute); font-weight: 600; }
+
+  main { flex: 1; min-height: 0; display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1.55fr) auto auto;
+    grid-template-areas: "tach" "boost" "tiles"; }
+  .card { background: linear-gradient(180deg, #17171b, var(--card)); border: 1px solid var(--line); border-radius: 14px; position: relative; }
+
+  /* tach */
+  #tachwrap { grid-area: tach; min-height: 0; min-width: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  #tachwrap::before { content: ""; position: absolute; inset: 0; border-radius: 14px; opacity: 0; transition: opacity .1s;
+    box-shadow: inset 0 0 40px 4px var(--red); }
+  #tachwrap.shift::before { opacity: .9; animation: blink .18s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: .15; } }
+  #tach { height: 100%; width: 100%; max-height: 100%; min-width: 0; }
+  #tach .track { fill: none; stroke: #232329; stroke-width: 13; stroke-linecap: butt; }
+  #tach .zone { fill: none; stroke: #4a0d0a; stroke-width: 13; }
+  #tach .fill { fill: none; stroke: var(--red); stroke-width: 13; transition: stroke-dasharray .12s linear; filter: drop-shadow(0 0 5px rgba(225,6,0,.65)); }
+  .tick { stroke: var(--silver); stroke-width: 2; } .tick.minor { stroke: #555a63; stroke-width: 1.5; } .tick.red { stroke: var(--red2); }
+  .tl { fill: var(--silver); font-size: 13px; font-weight: 800; font-style: italic; text-anchor: middle; dominant-baseline: middle; } .tl.red { fill: var(--red2); }
+  .rpmbox { position: absolute; left: 50%; top: 62%; transform: translate(-50%, -50%); text-align: center; pointer-events: none; }
+  #rpmv { font-size: min(17vw, 8dvh); font-weight: 900; font-style: italic; font-variant-numeric: tabular-nums; line-height: 1; letter-spacing: -1px; }
+  .rpmbox small { display: block; color: var(--mute); font-size: 11px; letter-spacing: 4px; font-weight: 800; margin-top: 2px; }
+
+  /* boost */
+  #boost { grid-area: boost; padding: 8px 14px 12px; }
+  .bhead { display: grid; grid-template-columns: 1fr auto; align-items: end; }
+  .bl { display: flex; flex-direction: column; gap: 4px; }
+  .lbl { color: var(--mute); font-size: 12px; letter-spacing: 3px; font-weight: 800; }
+  .bnum { font-size: min(14vw, 7dvh); font-weight: 900; font-style: italic; font-variant-numeric: tabular-nums; line-height: 1; }
+  .bnum small, .tv small { font-size: 13px; font-style: normal; color: var(--mute); margin-left: 4px; font-weight: 700; letter-spacing: 1px; }
+  .pk { color: var(--mute); font-size: 12px; font-weight: 700; letter-spacing: 1px; } .pk b { color: var(--silver); }
+  .bbar { position: relative; height: 16px; margin-top: 8px; background: #1d1d22; border-radius: 3px; overflow: hidden; }
+  .bbar #bfill { position: absolute; top: 0; bottom: 0; background: linear-gradient(90deg, #8d0a05, var(--red)); transition: left .12s linear, width .12s linear; }
+  .bbar #bfill.vac { background: linear-gradient(90deg, #5d6470, #9aa1ad); } .bbar #bfill.hot { background: #ff7a00; }
+  .bbar .zero { position: absolute; top: 0; bottom: 0; width: 2px; background: #fff; opacity: .8; }
+  #bpk { position: absolute; top: 0; bottom: 0; width: 3px; background: #fff; box-shadow: 0 0 6px #fff; }
+  .scale { display: flex; justify-content: space-between; color: #5d626b; font-size: 10px; font-weight: 700; margin-top: 3px; }
+  .warn { border-color: var(--red) !important; box-shadow: 0 0 0 1px var(--red), 0 0 16px rgba(225,6,0,.5); }
+
+  /* tiles */
+  #tiles { grid-area: tiles; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .tile { background: linear-gradient(180deg, #17171b, var(--card)); border: 1px solid var(--line); border-radius: 12px; padding: 8px 8px 9px; text-align: center; }
+  .tl2 { color: var(--mute); font-size: 10px; letter-spacing: 2px; font-weight: 800; }
+  .tv { font-size: min(8.4vw, 4.2dvh); font-weight: 900; font-style: italic; font-variant-numeric: tabular-nums; margin: 2px 0 5px; line-height: 1.1; white-space: nowrap; }
+  .tv small { margin-left: 1px; font-size: 11px; }
+  .meter { height: 4px; background: #1f1f24; border-radius: 2px; overflow: hidden; } .meter i { display: block; height: 100%; width: 0; background: var(--silver); transition: width .2s; }
+  .tile.warn .meter i { background: var(--red2); }
+
+  /* controls */
+  footer { flex: none; display: flex; gap: 8px; }
+  button { border: 0; border-radius: 12px; padding: 15px; font: inherit; font-size: 16px; font-weight: 900; font-style: italic; letter-spacing: 2px; color: #fff; background: var(--red); flex: 1; }
+  button:active { filter: brightness(.8); } button:disabled { opacity: .35; }
+  button.alt { background: #26262b; flex: .45; } button.sm { flex: .22; }
+  #msg { color: var(--mute); font-size: 11px; text-align: center; min-height: 13px; flex: none; margin-top: -3px; }
+
+  /* landscape: tach left, everything else right */
+  @media (orientation: landscape) and (max-height: 520px) {
+    main { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); grid-template-rows: auto 1fr; grid-template-areas: "tach boost" "tach tiles"; }
+    #tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .stripes { display: none; }
+    .rpmbox { top: 60%; } #rpmv { font-size: min(11vw, 14dvh); }
+    .bnum { font-size: min(8vw, 10dvh); } .tv { font-size: min(5vw, 7dvh); }
+    footer button { padding: 10px; }
+  }
 </style>
 </head>
 <body>
-<div class="bar"><span id="status" class="bad">Disconnected</span><span id="hz">0.0 Hz</span></div>
-<div class="grid" id="grid"></div>
-<div class="btns">
-  <button id="conn">Connect</button>
-  <button id="mock" class="alt">Demo</button>
-</div>
+<header>
+  <div class="brand"><b>RALLI</b>ART<small>BOOST · 4B11T</small></div>
+  <div class="stripes"></div>
+  <div class="conn"><div><span id="dot"></span><span id="status">Disconnected</span></div><div id="hz">0.0 Hz</div></div>
+</header>
+<main>
+  <section id="tachwrap" class="card">
+    <svg id="tach" viewBox="0 22 300 216" preserveAspectRatio="xMidYMid meet"></svg>
+    <div class="rpmbox"><div id="rpmv">--</div><small>RPM</small></div>
+  </section>
+  <section id="boost" class="card">
+    <div class="bhead"><div class="bl"><span class="lbl">BOOST</span><span class="pk">PEAK <b id="bpkv">0.0</b> · tap to clear</span></div><span class="bnum"><span id="bv">--</span><small>PSI</small></span></div>
+    <div class="bbar"><div id="bfill" style="left:28.6%;width:0"></div><div class="zero" style="left:28.6%"></div><div id="bpk" style="left:28.6%"></div></div>
+    <div class="scale"><span>-10</span><span>0</span><span>10</span><span>20</span><span>25</span></div>
+  </section>
+  <section id="tiles"></section>
+</main>
 <div id="msg"></div>
+<footer>
+  <button id="conn">CONNECT</button>
+  <button id="mock" class="alt">DEMO</button>
+  <button id="units" class="alt sm">°F</button>
+</footer>
 
 <script>
+
 'use strict';
 // ---------- OBD definitions (same formulas as software/app/src/obd/pids.ts) ----------
 const PIDS = [
@@ -151,7 +235,7 @@ class DemoTransport { // fake ELM327 so the screen can be tested without the car
   }
   reply(cmd) {
     const t = (Date.now() - this.t0) / 1000, hex = (n, w = 2) => Math.max(0, Math.round(n)).toString(16).toUpperCase().padStart(w, '0');
-    const rpm = 2500 + 2000 * Math.sin(t / 3), boostKpa = 101 + Math.max(0, 90 * Math.sin(t / 3));
+    const sn = Math.sin(t / 2.2), rpm = 3900 + 3100 * sn, boostKpa = 101 + (sn > 0 ? 125 * sn : 55 * sn);
     switch (cmd) {
       case 'ATDP': return 'ISO 15765-4 (CAN 11/500)';
       case '0100': return '4100BE3FA813';
@@ -160,8 +244,8 @@ class DemoTransport { // fake ELM327 so the screen can be tested without the car
       case '010C': return '410C' + hex(rpm * 4, 4);
       case '010B': return '410B' + hex(boostKpa);
       case '0133': return '413365';
-      case '0111': return '4111' + hex(20 + 15 * Math.sin(t / 3));
-      case '010E': return '410E' + hex((12 + 6 * Math.sin(t / 3) + 64) * 2);
+      case '0111': return '4111' + hex(25 + 20 * sn);
+      case '010E': return '410E' + hex((12 + 8 * sn + 64) * 2);
       case '0105': return '4105' + hex(90 + 40);
       case '010F': return '410F' + hex(35 + 40);
       default: return cmd.startsWith('AT') ? 'OK' : 'NO DATA';
@@ -172,33 +256,87 @@ class DemoTransport { // fake ELM327 so the screen can be tested without the car
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ---------- UI ----------
-const GAUGES = [
-  { id: 'rpm',     label: 'RPM',      unit: 'rpm', d: 0, warn: (v) => v > 6800 },
-  { id: 'boost',   label: 'BOOST',    unit: 'psi', d: 1, warn: (v) => v > 22 },
-  { id: 'coolant', label: 'COOLANT',  unit: '°C',  d: 0, warn: (v) => v > 105 },
-  { id: 'iat',     label: 'IAT',      unit: '°C',  d: 0, warn: (v) => v > 60 },
-  { id: 'timing',  label: 'TIMING',   unit: '°',   d: 1 },
-  { id: 'tps',     label: 'THROTTLE', unit: '%',   d: 0 },
-];
-const grid = document.getElementById('grid');
-for (const g of GAUGES) {
-  grid.insertAdjacentHTML('beforeend',
-    `<div class="g" id="g-${g.id}"><div class="l">${g.label}</div><div class="v" id="v-${g.id}">--</div><div class="u">${g.unit}</div></div>`);
-}
 const $ = (id) => document.getElementById(id);
-function setStatus(text, ok) { $('status').textContent = text; $('status').className = ok ? 'ok' : 'bad'; }
-function msg(t) { $('msg').textContent = t || ''; }
+const unitF = { v: localStorage.getItem('unit') === 'C' ? 'C' : 'F' };
+const temp = (c) => (unitF.v === 'F' ? c * 9 / 5 + 32 : c);
+const clamp01 = (x) => Math.max(0, Math.min(1, x));
+
+// Tach: 270-degree arc, 0..8000 rpm, redline zone from 6500.
+const RPM_MAX = 8000, RPM_RED = 6500, CX = 150, CY = 150, R = 118;
+const pt = (deg, r = R) => [CX + r * Math.cos(deg * Math.PI / 180), CY + r * Math.sin(deg * Math.PI / 180)];
+const arcPath = (f0, f1, r = R) => {
+  const a0 = 135 + 270 * f0, a1 = 135 + 270 * f1, [x0, y0] = pt(a0, r), [x1, y1] = pt(a1, r);
+  return `M${x0.toFixed(2)} ${y0.toFixed(2)}A${r} ${r} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;
+};
+(function buildTach() {
+  let ticks = '';
+  for (let k = 0; k <= 8; k++) {
+    const a = 135 + 270 * (k * 1000 / RPM_MAX), [x0, y0] = pt(a, R - 17), [x1, y1] = pt(a, R - 5), [tx, ty] = pt(a, R - 31);
+    ticks += `<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" class="tick ${k * 1000 >= RPM_RED ? 'red' : ''}"/>` +
+             `<text x="${tx}" y="${ty}" class="tl ${k * 1000 >= RPM_RED ? 'red' : ''}">${k}</text>`;
+  }
+  for (let k = 0; k < 8; k++) { // minor ticks
+    const a = 135 + 270 * ((k * 1000 + 500) / RPM_MAX), [x0, y0] = pt(a, R - 11), [x1, y1] = pt(a, R - 5);
+    ticks += `<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" class="tick minor"/>`;
+  }
+  $('tach').innerHTML =
+    `<path d="${arcPath(0, 1)}" class="track"/>` +
+    `<path d="${arcPath(RPM_RED / RPM_MAX, 1)}" class="zone"/>` +
+    `<path id="rpmArc" d="${arcPath(0, 1)}" class="fill" pathLength="100" stroke-dasharray="0 100"/>` + ticks;
+})();
+
+const TILES = [
+  { id: 'coolant', label: 'COOLANT', temp: true, lo: 40, hi: 120, warn: (c) => c > 105 },
+  { id: 'iat',     label: 'INTAKE',  temp: true, lo: 0,  hi: 80,  warn: (c) => c > 60 },
+  { id: 'timing',  label: 'TIMING',  unit: '°',  d: 1, lo: -10, hi: 40 },
+  { id: 'tps',     label: 'THROTTLE', unit: '%', d: 0, lo: 0, hi: 100 },
+];
+$('tiles').innerHTML = TILES.map((t) =>
+  `<div class="tile" id="t-${t.id}"><div class="tl2">${t.label}</div><div class="tv"><span id="tv-${t.id}">--</span><small id="tu-${t.id}">${t.temp ? '°' + unitF.v : t.unit}</small></div><div class="meter"><i id="tm-${t.id}"></i></div></div>`).join('');
+
+const BOOST_MIN = -10, BOOST_MAX = 25, ZERO = (0 - BOOST_MIN) / (BOOST_MAX - BOOST_MIN);
+let peak = null;
 
 function render(v, hz) {
-  const out = { ...v };
-  if (v.map !== undefined && v.baro !== undefined) out.boost = (v.map - v.baro) * 0.145038;
-  for (const g of GAUGES) {
-    const val = out[g.id];
-    $('v-' + g.id).textContent = val === undefined ? '--' : val.toFixed(g.d);
-    $('g-' + g.id).classList.toggle('warn', val !== undefined && !!g.warn && g.warn(val));
+  // tach
+  const rpm = v.rpm, f = rpm === undefined ? 0 : clamp01(rpm / RPM_MAX);
+  $('rpmArc').setAttribute('stroke-dasharray', `${f * 100} 100`);
+  $('rpmv').textContent = rpm === undefined ? '--' : Math.round(rpm);
+  $('tachwrap').classList.toggle('shift', rpm !== undefined && rpm >= RPM_RED);
+  // boost
+  const b = v.map !== undefined && v.baro !== undefined ? (v.map - v.baro) * 0.145038 : undefined;
+  if (b !== undefined) {
+    if (peak === null || b > peak) peak = b;
+    const p = clamp01((b - BOOST_MIN) / (BOOST_MAX - BOOST_MIN)), el = $('bfill');
+    el.style.left = Math.min(p, ZERO) * 100 + '%';
+    el.style.width = Math.abs(p - ZERO) * 100 + '%';
+    el.className = b < 0 ? 'vac' : (b > 22 ? 'hot' : '');
+    $('bv').textContent = b.toFixed(1);
+    $('bpk').style.left = clamp01((peak - BOOST_MIN) / (BOOST_MAX - BOOST_MIN)) * 100 + '%';
+    $('bpkv').textContent = Math.max(peak, 0).toFixed(1);
+  }
+  $('boost').classList.toggle('warn', b !== undefined && b > 22);
+  // tiles
+  for (const t of TILES) {
+    const raw = v[t.id], el = $('t-' + t.id);
+    if (raw === undefined) continue;
+    $('tv-' + t.id).textContent = (t.temp ? temp(raw) : raw).toFixed(t.temp ? 0 : t.d);
+    $('tm-' + t.id).style.width = clamp01((raw - t.lo) / (t.hi - t.lo)) * 100 + '%';
+    el.classList.toggle('warn', !!t.warn && t.warn(raw));
   }
   $('hz').textContent = hz.toFixed(1) + ' Hz';
 }
+
+function setStatus(text, ok) { $('status').textContent = text; $('dot').className = ok ? 'on' : ''; }
+function msg(t) { $('msg').textContent = t || ''; }
+
+$('boost').onclick = () => { peak = null; $('bpkv').textContent = '0.0'; $('bpk').style.left = ZERO * 100 + '%'; };
+$('units').onclick = () => {
+  unitF.v = unitF.v === 'F' ? 'C' : 'F'; localStorage.setItem('unit', unitF.v);
+  $('units').textContent = '°' + unitF.v;
+  TILES.filter((t) => t.temp).forEach((t) => { $('tu-' + t.id).textContent = '°' + unitF.v; });
+};
+$('units').textContent = '°' + unitF.v;
 
 let link = null, wake = null;
 
@@ -208,7 +346,7 @@ async function run(transport) {
   let running = true;
   transport.onDisconnect = () => {
     running = false; elm.flush('disconnected'); link = null;
-    setStatus('Disconnected', false); $('conn').textContent = 'Connect'; $('mock').disabled = false;
+    setStatus('Disconnected', false); $('conn').textContent = 'CONNECT'; $('mock').disabled = false;
     if (wake) { wake.release().catch(() => {}); wake = null; }
   };
   try {
@@ -221,9 +359,9 @@ async function run(transport) {
       if (bytes) supportedFrom(base, bytes).forEach((p) => supported.add(p));
     }
     const proto = (await elm.send('ATDP')).replace(/^AUTO,\s*/, '');
-    link = { transport, elm, stop: () => { running = false; } };
-    setStatus('Connected – ' + proto, true);
-    $('conn').textContent = 'Disconnect'; $('mock').disabled = true;
+    link = { transport, elm };
+    setStatus(transport.name === 'demo' ? 'Demo' : 'Connected', true); $('dot').title = proto;
+    $('conn').textContent = 'DISCONNECT'; $('mock').disabled = true;
     try { wake = await navigator.wakeLock.request('screen'); } catch {}
     poll(elm, supported, () => running);
   } catch (e) {
