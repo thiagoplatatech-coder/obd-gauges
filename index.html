@@ -67,11 +67,12 @@
   #bpk { position: absolute; top: 0; bottom: 0; width: 3px; background: #fff; }
   .pk { color: var(--mute); font-size: 13px; font-weight: 500; letter-spacing: 1.5px; margin-top: 6px; } .pk b { color: #d8dbe0; font-weight: 600; }
   #boost.warn { border-color: var(--red); }
-  #msg { color: var(--mute); font-size: 13px; text-align: center; min-height: 15px; flex: none; font-weight: 500; letter-spacing: .5px; }
+  #msg { color: #c9ccd2; font-size: 14px; text-align: center; min-height: 15px; flex: none; font-weight: 500; letter-spacing: .5px; }
 
   /* connect prompt: only while disconnected */
   #prompt { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: rgba(6,6,7,.78); border-radius: 12px; }
   body.live #prompt { display: none; }
+  #perr { color: #ff8a80; font-size: 16px; font-weight: 600; text-align: center; padding: 0 22px; max-width: 100%; word-break: break-word; min-height: 20px; user-select: text; -webkit-user-select: text; }
   #prompt .pb { background: var(--red); color: #fff; border: 0; border-radius: 10px; padding: 13px 34px; font: inherit; font-size: 19px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; }
   #prompt .pl { background: none; border: 0; color: #9aa0a9; font: inherit; font-size: 15px; font-weight: 500; letter-spacing: 1px; padding: 6px 12px; text-decoration: underline; text-underline-offset: 4px; }
 
@@ -113,6 +114,7 @@
     <div id="prompt">
       <button class="pb" id="pConn">Connect</button>
       <button class="pl" id="pDemo">try demo</button>
+      <div id="perr"></div>
     </div>
   </section>
   <section id="boost" class="card g">
@@ -211,15 +213,18 @@ class Elm {
 }
 
 // ---------- Transports: BLE (Web Bluetooth, runs in Bluefy on iPhone) and Demo ----------
-const OPT_SERVICES = [0xFFE0, 0xFFF0, 0xFFE5, 0x18F0, 0xFEE0, 'e7810a71-73ae-499d-8c15-faa9aef0c3f2',
-                      '49535343-fe7d-4ae5-8fa9-9fafd205e455', '0000fff0-0000-1000-8000-00805f9b34fb'];
+const u16 = (n) => '0000' + n.toString(16).padStart(4, '0') + '-0000-1000-8000-00805f9b34fb';
+const OPT_SERVICES = [0xFFE0, 0xFFF0, 0xFFE5, 0x18F0, 0xFEE0].map(u16).concat([
+  'e7810a71-73ae-499d-8c15-faa9aef0c3f2', '49535343-fe7d-4ae5-8fa9-9fafd205e455']);
 
 class BleTransport {
   async connect() {
     if (!navigator.bluetooth) throw new Error('No Web Bluetooth. On iPhone open this page in the Bluefy browser.');
     // No name filter: Veepeak BLE shows up as "VEEPEAK" or "Veepeak BLE"; pick it from the list.
+    msg('Choose your adapter in the list that appears…');
     this.dev = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: OPT_SERVICES });
     this.dev.addEventListener('gattserverdisconnected', () => this.onDisconnect && this.onDisconnect());
+    msg('Linking to ' + (this.dev.name || 'adapter') + '…');
     const server = await this.dev.gatt.connect();
     // Don't hardcode UUIDs: find a characteristic that notifies and one that writes.
     let notify = null, write = null;
@@ -367,7 +372,7 @@ function render(v) {
 }
 
 function setStatus(text, ok) { $('status').textContent = text; $('dot').className = ok ? 'on' : ''; }
-function msg(t) { $('msg').textContent = t || ''; }
+function msg(t) { $('msg').textContent = t || ''; $('perr').textContent = t || ''; }
 function refreshMenu() {
   $('mConn').firstElementChild.textContent = link ? 'Disconnect' : 'Connect to adapter';
   $('mConn').classList.toggle('pri', !link);
@@ -430,7 +435,7 @@ async function run(transport) {
     running = false; elm.flush('failed');
     try { await transport.disconnect(); } catch {}
     link = null;
-    setStatus('Not connected', false); msg(e.message || String(e));
+    setStatus('Not connected', false); msg((e.name ? e.name + ': ' : '') + (e.message || String(e)));
   }
 }
 
@@ -453,7 +458,14 @@ async function poll(elm, supported, alive) {
   }
 }
 
-const connectBle = () => { closeMenu(); if (link) link.transport.disconnect(); else run(new BleTransport()); };
+const connectBle = () => {
+  closeMenu();
+  if (link) { link.transport.disconnect(); return; }
+  msg('Opening Bluetooth…');
+  try { run(new BleTransport()); } catch (e) { msg('Error: ' + (e.name || '') + ' ' + (e.message || e)); }
+};
+window.addEventListener('error', (e) => msg('Page error: ' + e.message));
+window.addEventListener('unhandledrejection', (e) => msg('Error: ' + ((e.reason && (e.reason.name + ' ' + e.reason.message)) || e.reason)));
 const connectDemo = () => { closeMenu(); if (!link) run(new DemoTransport()); };
 $('pConn').onclick = connectBle; $('mConn').onclick = connectBle;
 $('pDemo').onclick = connectDemo; $('mDemo').onclick = connectDemo;
