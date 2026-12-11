@@ -7,109 +7,137 @@
 <meta name="theme-color" content="#000000">
 <title>Ralliart Gauges</title>
 <style>
-  :root { --red: #e10600; --amber: #ffb000; --green: #19d36b; --ink: #050505; --card: #101013; --mute: #8b8f98; }
+  @font-face { font-family: "Barlow Condensed"; font-weight: 500; font-display: swap; src: url(fonts/barlow-condensed-500.ttf) format("truetype"); }
+  @font-face { font-family: "Barlow Condensed"; font-weight: 600; font-display: swap; src: url(fonts/barlow-condensed-600.ttf) format("truetype"); }
+  @font-face { font-family: "Barlow Condensed"; font-weight: 700; font-display: swap; src: url(fonts/barlow-condensed-700.ttf) format("truetype"); }
+  :root { --red: #e10600; --amber: #f2a900; --green: #22c55e; --ink: #060607; --card: #0f0f11; --line: #1d1d21; --mute: #858a93; --txt: #f2f3f5;
+    --w: 3.9px; --h: 7.8px; --font: "Barlow Condensed", "Arial Narrow", "Roboto Condensed", system-ui, sans-serif; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
-  html, body { margin: 0; height: 100%; background: var(--ink); color: #fff; overflow: hidden;
-    font-family: "Arial Narrow", "Roboto Condensed", "Helvetica Neue", -apple-system, system-ui, sans-serif; }
-  body { height: 100dvh; width: 100%; max-width: 100vw; display: flex; flex-direction: column; gap: 10px;
-    padding: max(env(safe-area-inset-top), 10px) max(env(safe-area-inset-right), 12px) max(env(safe-area-inset-bottom), 10px) max(env(safe-area-inset-left), 12px); }
+  html, body { margin: 0; height: 100%; background: var(--ink); color: var(--txt); overflow: hidden; font-family: var(--font); font-weight: 600; }
+  body { position: fixed; top: 0; left: 0; width: 100%; height: 100%; display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; transform-origin: 0 0; }
+  body.side-l { transform: translateX(calc(var(--vw) * 1px)) rotate(90deg); }
+  body.side-r { transform: translateY(calc(var(--vh) * 1px)) rotate(-90deg); }
   /* MAX RPM: whole screen flashes red/black */
   body.max { animation: flash .16s steps(1) infinite; }
   @keyframes flash { 0% { background: var(--red); } 50% { background: #000; } }
-  body.max .card { background: transparent; }
+  body.max .card { background: transparent; border-color: transparent; }
 
-  header { display: flex; align-items: center; justify-content: space-between; flex: none; gap: 8px; }
-  .brand { font-style: italic; font-weight: 900; font-size: 18px; letter-spacing: 2px; } .brand b { color: var(--red); } body.max .brand b { color: #fff; }
-  #hot { display: none; background: var(--red); color: #fff; font-weight: 900; font-size: 12px; letter-spacing: 2px; padding: 3px 8px; border-radius: 4px; font-style: italic; }
+  header { display: flex; align-items: center; justify-content: space-between; flex: none; gap: 10px; min-height: 36px; }
+  .brand { font-weight: 700; font-size: 17px; letter-spacing: 3px; } .brand b { color: var(--red); font-weight: 700; } body.max .brand b { color: #fff; }
+  #hot { display: none; background: var(--red); color: #fff; font-weight: 700; font-size: 13px; letter-spacing: 2px; padding: 3px 9px; border-radius: 3px; }
   #hot.on { display: block; animation: flash .5s steps(1) infinite; }
-  .conn { display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 700; color: #c9ccd2; }
-  #dot { width: 10px; height: 10px; border-radius: 50%; background: #5a1d1d; } #dot.on { background: var(--green); box-shadow: 0 0 8px var(--green); }
+  .right { display: flex; align-items: center; gap: 10px; }
+  .conn { display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 500; color: #b6bac2; letter-spacing: .5px; }
+  #dot { width: 9px; height: 9px; border-radius: 50%; background: #55292a; } #dot.on { background: var(--green); }
+  #menuBtn { width: 40px; height: 36px; padding: 0; border-radius: 8px; background: #17171a; display: grid; place-items: center; flex: none; border: 1px solid var(--line); }
+  #menuBtn i { display: block; width: 18px; height: 2px; background: #c9ccd2; box-shadow: 0 6px 0 #c9ccd2, 0 -6px 0 #c9ccd2; }
 
   /* shift lights */
-  #leds { display: grid; grid-template-columns: repeat(12, 1fr); gap: 5px; flex: none; }
-  #leds i { height: 24px; border-radius: 4px; background: #1a1a1d; transform: skewX(-14deg); }
-  #leds i.on.g { background: var(--green); box-shadow: 0 0 10px var(--green); }
-  #leds i.on.a { background: var(--amber); box-shadow: 0 0 10px var(--amber); }
-  #leds i.on.r { background: var(--red); box-shadow: 0 0 12px var(--red); }
-  body.max #leds i { background: #fff; box-shadow: 0 0 14px #fff; }
+  #leds { display: grid; grid-template-columns: repeat(12, 1fr); gap: 4px; flex: none; }
+  #leds i { height: 20px; border-radius: 2px; background: #19191c; }
+  #leds i.on.lg { background: var(--green); } #leds i.on.la { background: var(--amber); } #leds i.on.lr { background: var(--red); }
+  body.max #leds i { background: #fff; }
 
   main { flex: 1; min-height: 0; display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr) auto; grid-template-areas: "rpm rpm" "boost speed"; }
-  .card { background: var(--card); border-radius: 16px; }
-  .big { font-weight: 900; font-style: italic; font-variant-numeric: tabular-nums; line-height: 1; letter-spacing: -1px; }
-  .lbl { color: var(--mute); font-size: 13px; letter-spacing: 3px; font-weight: 800; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+  .num { font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1; }
+  .lbl { color: var(--mute); font-size: 14px; letter-spacing: 2.5px; font-weight: 600; text-transform: uppercase; }
 
   /* RPM gauge in the middle, gear inside it */
   #rpm { grid-area: rpm; position: relative; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
   #arc { position: absolute; inset: 6px; width: calc(100% - 12px); height: calc(100% - 12px); }
-  #arc .track { fill: none; stroke: #1f1f24; stroke-width: 14; } #arc .zone { fill: none; stroke: #4a0d0a; stroke-width: 14; }
-  #arc .fill { fill: none; stroke: var(--red); stroke-width: 14; transition: stroke-dasharray .1s linear; filter: drop-shadow(0 0 5px rgba(225,6,0,.6)); }
-  body.max #arc .fill { stroke: #fff; filter: none; }
-  .mid { position: relative; text-align: center; margin-top: 4%; }
-  #gear { font-size: min(38vw, 19dvh); font-weight: 900; font-style: italic; line-height: .85; font-variant-numeric: tabular-nums; }
+  #arc .track { fill: none; stroke: #1c1c20; stroke-width: 11; } #arc .zone { fill: none; stroke: #43100d; stroke-width: 11; }
+  #arc .fill { fill: none; stroke: var(--red); stroke-width: 11; transition: stroke-dasharray .1s linear; }
+  body.max #arc .fill { stroke: #fff; }
+  .mid { position: relative; text-align: center; margin-top: 3%; }
+  #gear { font-size: min(calc(var(--w) * 46), calc(var(--h) * 23)); font-weight: 700; line-height: .82; }
   #gear.dim { color: #34343a; }
-  #gear.cal { font-size: min(8vw, 4.2dvh); line-height: 1.25; color: var(--amber); letter-spacing: 1px; }
-  #rpmv { font-size: min(15vw, 7.5dvh); margin-top: 6px; }
+  #gear.cal { font-size: min(calc(var(--w) * 9), calc(var(--h) * 4.6)); line-height: 1.2; color: var(--amber); letter-spacing: 1px; font-weight: 600; }
+  #rpmv { font-size: min(calc(var(--w) * 17), calc(var(--h) * 8.5)); margin-top: 8px; }
 
-  .g { padding: 10px 14px 12px; position: relative; }
-  .g .num { font-size: min(14.5vw, 8dvh); margin: 4px 0 2px; }
-  .g .num small { font-size: 13px; letter-spacing: 3px; color: var(--mute); font-style: normal; font-weight: 800; margin-left: 4px; }
+  .g { padding: 10px 14px 12px; }
+  .g .num { font-size: min(calc(var(--w) * 18), calc(var(--h) * 9.5)); margin: 6px 0 4px; font-weight: 600; }
+  .g .num small { font-size: 14px; letter-spacing: 2.5px; color: var(--mute); font-weight: 600; margin-left: 5px; }
   #boost { grid-area: boost; } #speed { grid-area: speed; }
-  .bbar { position: relative; height: 12px; background: #1d1d22; border-radius: 3px; overflow: hidden; margin-top: 8px; }
+  .bbar { position: relative; height: 10px; background: #1b1b1f; border-radius: 2px; overflow: hidden; margin-top: 8px; }
   #bfill { position: absolute; top: 0; bottom: 0; background: var(--red); transition: left .1s linear, width .1s linear; }
   #bfill.vac { background: #8d939e; } #bfill.hot { background: var(--amber); }
-  .zero { position: absolute; top: 0; bottom: 0; width: 2px; background: #fff; opacity: .85; }
-  #bpk { position: absolute; top: 0; bottom: 0; width: 4px; background: #fff; }
-  .pk { color: var(--mute); font-size: 11px; font-weight: 700; letter-spacing: 1px; margin-top: 5px; } .pk b { color: #d8dbe0; }
-  #boost.warn { outline: 2px solid var(--red); }
-  #speed .pk { visibility: hidden; }
+  .zero { position: absolute; top: 0; bottom: 0; width: 2px; background: #fff; opacity: .8; }
+  #bpk { position: absolute; top: 0; bottom: 0; width: 3px; background: #fff; }
+  .pk { color: var(--mute); font-size: 13px; font-weight: 500; letter-spacing: 1.5px; margin-top: 6px; } .pk b { color: #d8dbe0; font-weight: 600; }
+  #boost.warn { border-color: var(--red); }
+  #msg { color: var(--mute); font-size: 13px; text-align: center; min-height: 15px; flex: none; font-weight: 500; letter-spacing: .5px; }
 
-  footer { flex: none; display: flex; gap: 8px; }
-  button { border: 0; border-radius: 12px; padding: 14px 6px; font: inherit; font-size: 15px; font-weight: 900; font-style: italic; letter-spacing: 1.5px; color: #fff; background: var(--red); flex: 1.3; }
-  button:active { filter: brightness(.8); } button:disabled { opacity: .35; }
-  button.alt { background: #26262b; flex: .6; }
-  #msg { color: var(--mute); font-size: 11px; text-align: center; min-height: 13px; flex: none; margin-top: -4px; }
+  /* connect prompt: only while disconnected */
+  #prompt { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: rgba(6,6,7,.78); border-radius: 12px; }
+  body.live #prompt { display: none; }
+  #prompt .pb { background: var(--red); color: #fff; border: 0; border-radius: 10px; padding: 13px 34px; font: inherit; font-size: 19px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; }
+  #prompt .pl { background: none; border: 0; color: #9aa0a9; font: inherit; font-size: 15px; font-weight: 500; letter-spacing: 1px; padding: 6px 12px; text-decoration: underline; text-underline-offset: 4px; }
 
-  /* landscape: boost | RPM + gear | speed */
-  @media (orientation: landscape) and (max-height: 520px) {
-    main { grid-template-columns: minmax(0, .8fr) minmax(0, 1.5fr) minmax(0, .8fr); grid-template-rows: 1fr; grid-template-areas: "boost rpm speed"; }
-    #leds i { height: 16px; } #gear { font-size: min(26vw, 46dvh); } #rpmv { font-size: min(8vw, 13dvh); }
-    .g { display: flex; flex-direction: column; justify-content: center; } .g .num { font-size: min(10vw, 22dvh); }
-    footer button { padding: 8px 6px; } header { margin-bottom: -4px; }
-  }
+  /* menu sheet */
+  #sheet { position: absolute; inset: 0; display: none; z-index: 5; }
+  #sheet.open { display: block; }
+  #sheet .back { position: absolute; inset: 0; background: rgba(0,0,0,.6); }
+  #sheet .panel { position: absolute; left: 50%; transform: translateX(-50%); width: min(440px, calc(100% - 24px)); bottom: 12px; background: #141417; border: 1px solid #25252a; border-radius: 14px; padding: 6px; max-height: calc(100% - 24px); overflow: auto; }
+  .row { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 0 14px; min-height: 52px; background: none; border: 0; border-radius: 10px;
+    color: var(--txt); font: inherit; font-size: 19px; font-weight: 600; letter-spacing: .5px; text-align: left; }
+  .row:active { background: #1f1f24; } .row:disabled { opacity: .35; }
+  .row .val { color: var(--mute); font-size: 16px; font-weight: 500; } .row.pri .val { color: var(--red); font-weight: 700; }
+  .row + .row { border-top: 1px solid #1f1f23; border-radius: 0; }
+
+  /* sideways / wide screens: boost | RPM + gear | speed */
+  body.land { gap: 8px; padding: 10px 14px; }
+  body.land main { grid-template-columns: minmax(0, .8fr) minmax(0, 1.5fr) minmax(0, .8fr); grid-template-rows: 1fr; grid-template-areas: "boost rpm speed"; }
+  body.land #leds i { height: 14px; }
+  body.land #gear { font-size: min(calc(var(--w) * 30), calc(var(--h) * 52)); }
+  body.land #rpmv { font-size: min(calc(var(--w) * 10), calc(var(--h) * 15)); }
+  body.land .g { display: flex; flex-direction: column; justify-content: center; }
+  body.land .g .num { font-size: min(calc(var(--w) * 11), calc(var(--h) * 24)); }
 </style>
 </head>
 <body>
 <header>
   <div class="brand"><b>RALLI</b>ART</div>
   <div id="hot">HOT</div>
-  <div class="conn"><span id="dot"></span><span id="status">Disconnected</span></div>
+  <div class="right">
+    <div class="conn"><span id="dot"></span><span id="status">Not connected</span></div>
+    <button id="menuBtn" aria-label="Menu"><i></i></button>
+  </div>
 </header>
 <div id="leds"></div>
 <main>
   <section id="rpm" class="card">
     <svg id="arc" viewBox="0 0 300 240" preserveAspectRatio="xMidYMid meet"></svg>
-    <div class="mid"><div id="gear" class="dim">-</div><div class="big" id="rpmv">--</div><div class="lbl">RPM</div></div>
+    <div class="mid"><div id="gear" class="num dim">-</div><div id="rpmv" class="num">--</div><div class="lbl">RPM</div></div>
+    <div id="prompt">
+      <button class="pb" id="pConn">Connect</button>
+      <button class="pl" id="pDemo">try demo</button>
+    </div>
   </section>
   <section id="boost" class="card g">
-    <div class="lbl">BOOST</div>
-    <div class="big num"><span id="bv">--</span><small>PSI</small></div>
+    <div class="lbl">Boost</div>
+    <div class="num"><span id="bv">--</span><small>PSI</small></div>
     <div class="bbar"><div id="bfill" style="left:28.6%;width:0"></div><div class="zero" style="left:28.6%"></div><div id="bpk" style="left:28.6%"></div></div>
     <div class="pk">PEAK <b id="bpkv">0.0</b></div>
   </section>
   <section id="speed" class="card g">
-    <div class="lbl">SPEED</div>
-    <div class="big num"><span id="sv">--</span><small id="su">MPH</small></div>
-    <div class="pk">&nbsp;</div>
+    <div class="lbl">Speed</div>
+    <div class="num"><span id="sv">--</span><small id="su">MPH</small></div>
   </section>
 </main>
 <div id="msg"></div>
-<footer>
-  <button id="conn">CONNECT</button>
-  <button id="mock" class="alt">DEMO</button>
-  <button id="cal" class="alt">CAL</button>
-  <button id="units" class="alt">MPH</button>
-</footer>
+<div id="sheet">
+  <div class="back" id="sBack"></div>
+  <div class="panel">
+    <button class="row pri" id="mConn"><span>Connect to adapter</span><span class="val">Bluetooth</span></button>
+    <button class="row" id="mDemo"><span>Demo mode</span><span class="val">fake data</span></button>
+    <button class="row" id="mCal"><span>Calibrate gears</span><span class="val" id="mCalV"></span></button>
+    <button class="row" id="mUnits"><span>Speed units</span><span class="val" id="mUnitsV"></span></button>
+    <button class="row" id="mScreen"><span>Screen</span><span class="val" id="mScreenV"></span></button>
+    <button class="row" id="mClose"><span>Close</span><span class="val"></span></button>
+  </div>
+</div>
 
 <script>
 
@@ -262,9 +290,24 @@ const LED_FROM = 3500, LED_TO = 6800, N_LEDS = 12;
 const BOOST_MIN = -10, BOOST_MAX = 25, ZERO = (0 - BOOST_MIN) / (BOOST_MAX - BOOST_MIN);
 const HOT_COOLANT_C = 105, HOT_IAT_C = 60;
 let mph = localStorage.getItem('speedUnit') !== 'KMH';
+let screenMode = localStorage.getItem('screenMode') || 'auto';   // auto | left | right
+
+// ---- screen layout: sideways modes rotate the whole page for a phone held in portrait ----
+function layout() {
+  const vw = window.innerWidth, vh = window.innerHeight, b = document.body, d = document.documentElement;
+  const side = screenMode === 'left' || screenMode === 'right';
+  const W = side ? vh : vw, H = side ? vw : vh;
+  d.style.setProperty('--vw', vw); d.style.setProperty('--vh', vh);
+  d.style.setProperty('--w', W / 100 + 'px'); d.style.setProperty('--h', H / 100 + 'px');
+  b.style.width = W + 'px'; b.style.height = H + 'px';
+  b.classList.toggle('side-l', screenMode === 'left'); b.classList.toggle('side-r', screenMode === 'right');
+  b.classList.toggle('land', W > H);
+  $('mScreenV').textContent = { auto: 'Auto', left: 'Sideways ◀', right: 'Sideways ▶' }[screenMode];
+}
+window.addEventListener('resize', layout); window.addEventListener('orientationchange', () => setTimeout(layout, 120));
 
 // RPM arc (270 degrees)
-const CX = 150, CY = 125, R = 112;
+const CX = 150, CY = 122, R = 108;
 const pt = (deg, r = R) => [CX + r * Math.cos(deg * Math.PI / 180), CY + r * Math.sin(deg * Math.PI / 180)];
 const arcPath = (f0, f1) => {
   const a0 = 135 + 270 * f0, a1 = 135 + 270 * f1, [x0, y0] = pt(a0), [x1, y1] = pt(a1);
@@ -272,7 +315,7 @@ const arcPath = (f0, f1) => {
 };
 $('arc').innerHTML = `<path d="${arcPath(0, 1)}" class="track"/><path d="${arcPath(RPM_RED / RPM_MAX, 1)}" class="zone"/>` +
   `<path id="rpmArc" d="${arcPath(0, 1)}" class="fill" pathLength="100" stroke-dasharray="0 100"/>`;
-$('leds').innerHTML = Array.from({ length: N_LEDS }, (_, i) => `<i class="${i < 5 ? 'g' : i < 9 ? 'a' : 'r'}"></i>`).join('');
+$('leds').innerHTML = Array.from({ length: N_LEDS }, (_, i) => `<i class="${i < 5 ? 'lg' : i < 9 ? 'la' : 'lr'}"></i>`).join('');
 const leds = [...document.querySelectorAll('#leds i')];
 
 // ---- gear estimate: rpm per km/h is ~constant in each gear (dual clutch, little slip) ----
@@ -289,28 +332,25 @@ function gearOf(rpm, kmh, table) {
   return bd < 0.09 ? String(best + 1) : '-';
 }
 
-function render(v, hz) {
+let peak = null;
+function render(v) {
   const rpm = v.rpm, kmh = v.speed;
-  // RPM arc, number, shift lights, max flash
   $('rpmArc').setAttribute('stroke-dasharray', `${(rpm === undefined ? 0 : clamp01(rpm / RPM_MAX)) * 100} 100`);
   $('rpmv').textContent = rpm === undefined ? '--' : Math.round(rpm);
   leds.forEach((el, i) => el.classList.toggle('on', rpm !== undefined && rpm >= LED_FROM + (i * (LED_TO - LED_FROM)) / N_LEDS));
   document.body.classList.toggle('max', rpm !== undefined && rpm >= RPM_FLASH);
-  // speed
   $('sv').textContent = kmh === undefined ? '--' : Math.round(mph ? kmh * 0.621371 : kmh);
-  // gear / calibration
   const g = $('gear');
   if (rpm !== undefined && kmh >= 8) { const r = rpm / kmh; rSmooth = rSmooth === null ? r : rSmooth * 0.8 + r * 0.2; } else rSmooth = null;
   if (cal) {
-    g.className = 'cal';
-    g.innerHTML = `CAL<br>GEAR ${cal.step + 1}<br>hold gear, tap here`;
+    g.className = 'num cal';
+    g.innerHTML = `CALIBRATING<br>GEAR ${cal.step + 1}<br>hold gear, tap here`;
   } else {
     const demo = link && link.transport.name === 'demo';
     const gv = gearOf(rpm, kmh, demo ? DEMO_RATIOS : ratios);
     g.textContent = gv === null ? '-' : gv;
-    g.className = gv && gv !== '-' && gv !== 'N' ? '' : 'dim';
+    g.className = 'num' + (gv && gv !== '-' && gv !== 'N' ? '' : ' dim');
   }
-  // boost
   const b = v.map !== undefined && v.baro !== undefined ? (v.map - v.baro) * 0.145038 : undefined;
   if (b !== undefined) {
     if (peak === null || b > peak) peak = b;
@@ -322,22 +362,34 @@ function render(v, hz) {
     $('bpkv').textContent = Math.max(peak, 0).toFixed(1);
   }
   $('boost').classList.toggle('warn', b !== undefined && b > 22);
-  // only speak up when something is hot
   const hot = (v.coolant !== undefined && v.coolant > HOT_COOLANT_C) ? 'COOLANT HOT' : (v.iat !== undefined && v.iat > HOT_IAT_C) ? 'INTAKE HOT' : '';
   $('hot').textContent = hot; $('hot').classList.toggle('on', !!hot);
 }
 
-let peak = null;
 function setStatus(text, ok) { $('status').textContent = text; $('dot').className = ok ? 'on' : ''; }
 function msg(t) { $('msg').textContent = t || ''; }
+function refreshMenu() {
+  $('mConn').firstElementChild.textContent = link ? 'Disconnect' : 'Connect to adapter';
+  $('mConn').classList.toggle('pri', !link);
+  $('mDemo').disabled = !!link;
+  $('mCalV').textContent = cal ? 'stop' : (ratios ? 'saved' : 'not done');
+  $('mUnitsV').textContent = mph ? 'MPH' : 'KM/H';
+  $('su').textContent = mph ? 'MPH' : 'KM/H';
+}
+const openMenu = () => { refreshMenu(); layout(); $('sheet').classList.add('open'); };
+const closeMenu = () => $('sheet').classList.remove('open');
+$('menuBtn').onclick = openMenu; $('sBack').onclick = closeMenu; $('mClose').onclick = closeMenu;
 
 $('boost').onclick = () => { peak = null; $('bpkv').textContent = '0.0'; $('bpk').style.left = ZERO * 100 + '%'; };
-$('units').onclick = () => { mph = !mph; localStorage.setItem('speedUnit', mph ? 'MPH' : 'KMH'); $('units').textContent = mph ? 'MPH' : 'KMH'; $('su').textContent = mph ? 'MPH' : 'KMH'; };
-$('units').textContent = $('su').textContent = mph ? 'MPH' : 'KMH';
-
+$('mUnits').onclick = () => { mph = !mph; localStorage.setItem('speedUnit', mph ? 'MPH' : 'KMH'); refreshMenu(); };
+$('mScreen').onclick = () => {
+  screenMode = { auto: 'left', left: 'right', right: 'auto' }[screenMode];
+  localStorage.setItem('screenMode', screenMode); layout();
+};
 // Calibration: drive steady in each gear, tap the gear area to save its ratio. Have a passenger do the tapping.
-$('cal').onclick = () => {
-  if (cal) { cal = null; msg('Calibration cancelled'); return; }
+$('mCal').onclick = () => {
+  closeMenu();
+  if (cal) { cal = null; msg('Calibration stopped'); return; }
   if (!link) { msg('Connect first, then calibrate while driving (passenger taps).'); return; }
   cal = { step: 0, got: [] }; msg('Passenger only: hold each gear steady above 10 mph, then tap the big gear area.');
 };
@@ -356,8 +408,7 @@ async function run(transport) {
   let running = true;
   transport.onDisconnect = () => {
     running = false; elm.flush('disconnected'); link = null; cal = null;
-    setStatus('Disconnected', false); $('conn').textContent = 'CONNECT'; $('mock').disabled = false;
-    document.body.classList.remove('max');
+    setStatus('Not connected', false); document.body.classList.remove('live', 'max');
     if (wake) { wake.release().catch(() => {}); wake = null; }
   };
   try {
@@ -372,20 +423,20 @@ async function run(transport) {
     const proto = (await elm.send('ATDP')).replace(/^AUTO,\s*/, '');
     link = { transport, elm };
     setStatus(transport.name === 'demo' ? 'Demo' : 'Connected', true); $('dot').title = proto;
-    $('conn').textContent = 'DISCONNECT'; $('mock').disabled = true;
+    document.body.classList.add('live');
     try { wake = await navigator.wakeLock.request('screen'); } catch {}
     poll(elm, supported, () => running);
   } catch (e) {
     running = false; elm.flush('failed');
     try { await transport.disconnect(); } catch {}
     link = null;
-    setStatus('Disconnected', false); msg(e.message || String(e));
+    setStatus('Not connected', false); msg(e.message || String(e));
   }
 }
 
 // Fast PIDs every cycle, one slow PID per cycle (round robin). Read-only: only mode 01 requests.
 async function poll(elm, supported, alive) {
-  const v = {}; let n = 0, t = Date.now(), hz = 0, slowIdx = 0;
+  const v = {}; let n = 0, t = Date.now(), slowIdx = 0;
   const list = PIDS.filter((p) => supported.has(p.pid));
   while (alive()) {
     const slow = list.filter((p) => !p.fast), batch = list.filter((p) => p.fast);
@@ -398,17 +449,18 @@ async function poll(elm, supported, alive) {
         n++;
       } catch { if (!alive()) return; }
     }
-    const now = Date.now();
-    if (now - t >= 1000) { hz = n * 1000 / (now - t); n = 0; t = now; }
-    render(v, hz);
+    render(v);
   }
 }
 
-$('conn').onclick = () => (link ? link.transport.disconnect() : run(new BleTransport()));
-$('mock').onclick = () => { if (!link) run(new DemoTransport()); };
+const connectBle = () => { closeMenu(); if (link) link.transport.disconnect(); else run(new BleTransport()); };
+const connectDemo = () => { closeMenu(); if (!link) run(new DemoTransport()); };
+$('pConn').onclick = connectBle; $('mConn').onclick = connectBle;
+$('pDemo').onclick = connectDemo; $('mDemo').onclick = connectDemo;
 document.addEventListener('visibilitychange', async () => {
   if (link && document.visibilityState === 'visible') { try { wake = await navigator.wakeLock.request('screen'); } catch {} }
 });
+layout(); refreshMenu();
 if (!navigator.bluetooth) msg('No Bluetooth here. On iPhone, open this page in the Bluefy browser. Demo still works.');
 </script>
 </body>
