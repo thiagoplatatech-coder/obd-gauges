@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bluetooth test</title>
+<style>
+  body { background:#000; color:#eee; font: 17px/1.4 -apple-system, system-ui, sans-serif; padding: 16px; }
+  button { display:block; width:100%; margin:12px 0; padding:18px; font-size:19px; font-weight:700; border:0; border-radius:12px; background:#e10600; color:#fff; }
+  button.b { background:#2a2a30; }
+  pre { white-space: pre-wrap; word-break: break-word; background:#111; padding:12px; border-radius:10px; min-height:140px; user-select:text; -webkit-user-select:text; }
+</style></head><body>
+<h2>Bluetooth test</h2>
+<pre id="log"></pre>
+<button id="t1">1. Plain scan (any device)</button>
+<button id="t2" class="b">2. Scan + connect + list services</button>
+<script>
+const log = (t) => { document.getElementById('log').textContent += t + '\n'; };
+log('navigator.bluetooth: ' + (navigator.bluetooth ? 'YES' : 'NO'));
+log('browser: ' + navigator.userAgent);
+const svc = ['0000ffe0-0000-1000-8000-00805f9b34fb','0000fff0-0000-1000-8000-00805f9b34fb','000018f0-0000-1000-8000-00805f9b34fb',
+  'e7810a71-73ae-499d-8c15-faa9aef0c3f2','49535343-fe7d-4ae5-8fa9-9fafd205e455'];
+document.getElementById('t1').onclick = async () => {
+  log('\n[1] requestDevice({acceptAllDevices:true}) …');
+  try {
+    const d = await navigator.bluetooth.requestDevice({ acceptAllDevices: true });
+    log('picked: ' + (d.name || '(no name)') + '  id=' + d.id);
+  } catch (e) { log('ERROR: ' + e.name + ': ' + e.message); }
+};
+document.getElementById('t2').onclick = async () => {
+  log('\n[2] requestDevice + optionalServices …');
+  try {
+    const d = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: svc });
+    log('picked: ' + (d.name || '(no name)'));
+    const s = await d.gatt.connect(); log('gatt connected');
+    for (const sv of await s.getPrimaryServices()) {
+      log('service ' + sv.uuid);
+      for (const c of await sv.getCharacteristics()) {
+        const p = c.properties;
+        log('   char ' + c.uuid + ' [' + ['read','write','writeWithoutResponse','notify','indicate'].filter(k => p[k]).join(',') + ']');
+      }
+    }
+    d.gatt.disconnect(); log('done');
+  } catch (e) { log('ERROR: ' + e.name + ': ' + e.message); }
+};
+</script></body></html>
