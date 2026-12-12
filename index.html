@@ -117,7 +117,6 @@
   <section id="rpm" class="card">
     <svg id="arc" viewBox="0 0 300 240" preserveAspectRatio="xMidYMid meet"></svg>
     <div class="mid"><div id="gear" class="num dim">-</div><div id="rpmv" class="num">--</div><div class="lbl">RPM</div></div>
-    </div>
   </section>
   <section id="boost" class="card g">
     <div class="lbl">Boost</div>
@@ -187,6 +186,33 @@ function supportedFrom(base, bytes) {
   return s;
 }
 
+// Parse a reply to a Mode 01 request that may hold several PIDs and/or ISO-TP frames
+// ("0:410C.." / "1:..." lines). Returns { key: value } for every PID it can decode.
+function parseMulti(reply) {
+  const lines = String(reply).toUpperCase().split(/[\r\n]+/).map((l) => l.replace(/\s/g, '')).filter(Boolean);
+  const framed = lines.some((l) => /^[0-9A-F]:/.test(l));
+  const hex = framed
+    ? lines.filter((l) => /^[0-9A-F]:/.test(l)).map((l) => l.slice(2)).join('')
+    : (lines.find((l) => /^41[0-9A-F]+$/.test(l)) || '');
+  const out = {};
+  if (!hex.startsWith('41')) return out;
+  let i = 2;
+  while (i + 2 <= hex.length) {
+    const p = PIDS.find((x) => x.pid === '01' + hex.slice(i, i + 2));
+    if (!p) break;
+    const need = p.bytes * 2, data = hex.slice(i + 2, i + 2 + need);
+    if (data.length < need) break;
+    const bytes = data.match(/../g).map((h) => parseInt(h, 16));
+    if (bytes.some(Number.isNaN)) break;
+    out[p.key] = p.f(bytes);
+    i += 2 + need;
+  }
+  return out;
+}
+// Build a request. A trailing "1" tells the ELM327 to stop after one reply instead of waiting out its timeout.
+const pidCode = (key) => PIDS.find((p) => p.key === key).pid.slice(2);
+const buildReq = (keys, digit) => '01' + keys.map(pidCode).join('') + (digit ? '1' : '');
+
 // ---------- ELM327 command queue: one command at a time, wait for '>' ----------
 class Elm {
   constructor(t, timeoutMs = 1500) { this.t = t; this.timeoutMs = timeoutMs; this.q = []; this.cur = null; this.buf = ''; t.onData = (c) => this.chunk(c); }
@@ -230,12 +256,18 @@ const OPT_SERVICES = [0xFFE0, 0xFFF0, 0xFFE5, 0x18F0, 0xFEE0].map(u16).concat([
   'e7810a71-73ae-499d-8c15-faa9aef0c3f2', '49535343-fe7d-4ae5-8fa9-9fafd205e455']);
 
 class BleTransport {
+  get canReconnect() { return !!this.dev; }
   async connect() {
     if (!navigator.bluetooth) throw new Error('No Web Bluetooth. On iPhone open this page in the Bluefy browser.');
     // No name filter: Veepeak BLE shows up as "VEEPEAK" or "Veepeak BLE"; pick it from the list.
     msg('Choose your adapter in the list that appears…');
+    this.userClosed = false;
     this.dev = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: OPT_SERVICES });
     this.dev.addEventListener('gattserverdisconnected', () => this.onDisconnect && this.onDisconnect());
+    await this.attach();
+  }
+  async reconnect() { if (!this.dev) throw new Error('No adapter to reconnect to'); await this.attach(); }
+  async attach() {
     msg('Linking to ' + (this.dev.name || 'adapter') + '…');
     const server = await this.dev.gatt.connect();
     // Don't hardcode UUIDs: find a characteristic that notifies and one that writes.
@@ -254,6 +286,7 @@ class BleTransport {
     notify.addEventListener('characteristicvaluechanged', (e) => this.onData && this.onData(dec.decode(e.target.value)));
     await notify.startNotifications();
     this.name = this.dev.name || 'adapter';
+    msg('');
   }
   async write(str) {
     const data = new TextEncoder().encode(str);
@@ -263,36 +296,51 @@ class BleTransport {
       else await this.write_ch.writeValue(part);
     }
   }
-  async disconnect() { if (this.dev && this.dev.gatt.connected) this.dev.gatt.disconnect(); }
+  async disconnect() { this.userClosed = true; if (this.dev && this.dev.gatt.connected) this.dev.gatt.disconnect(); }
 }
 
 const DEMO_RATIOS = [100, 60, 42, 32, 26, 21];
-class DemoTransport { // fake ELM327 so the screen can be tested without the car
-  constructor() { this.t0 = Date.now(); this.name = 'demo'; }
+// Fake ELM327 so the screen can be tested without the car.
+// Like a real ELM327 it waits out a ~220 ms timeout unless the request ends with a reply-count digit.
+// Add ?clone to the page address to imitate an old clone that rejects the digit and multi-PID requests.
+class DemoTransport {
+  constructor() { this.t0 = Date.now(); this.name = 'demo'; this.clone = /[?&]clone\b/.test(location.search); this.canReconnect = false; }
   async connect() { await sleep(300); }
-  async disconnect() { this.onDisconnect && this.onDisconnect(); }
+  async reconnect() { await sleep(400); }
+  async disconnect() { this.userClosed = true; this.onDisconnect && this.onDisconnect(); }
+  drop() { this.onDisconnect && this.onDisconnect(); }   // test hook: simulate a Bluetooth drop
   async write(str) {
     const cmd = str.trim().toUpperCase();
-    setTimeout(() => this.onData && this.onData(this.reply(cmd) + '\r\r>'), 25);
+    const hasDigit = /^01[0-9A-F]+$/.test(cmd) && (cmd.length - 2) % 2 === 1;
+    const delay = hasDigit && !this.clone ? 40 : (cmd.startsWith('AT') ? 30 : 220);
+    setTimeout(() => this.onData && this.onData(this.reply(cmd, hasDigit) + '\r\r>'), delay);
   }
-  reply(cmd) {
+  reply(cmd, hasDigit) {
     const t = (Date.now() - this.t0) / 1000, hex = (n, w = 2) => Math.max(0, Math.round(n)).toString(16).toUpperCase().padStart(w, '0');
     const sn = Math.sin(t / 2.2), rpm = 3900 + 3100 * sn, boostKpa = 101 + (sn > 0 ? 125 * sn : 55 * sn);
+    const data = {
+      '0C': () => hex(rpm * 4, 4), '0D': () => hex(rpm / DEMO_RATIOS[Math.floor(t / 3.5) % 6]), '0B': () => hex(boostKpa),
+      '33': () => '65', '11': () => hex(25 + 20 * sn), '0E': () => hex((12 + 8 * sn + 64) * 2), '05': () => hex(90 + 40), '0F': () => hex(35 + 40),
+    };
     switch (cmd) {
       case 'ATDP': return 'ISO 15765-4 (CAN 11/500)';
       case '0100': return '4100BE3FA813';
       case '0120': return '4120803FA011';
       case '0140': return '414044CC0000';
-      case '010C': return '410C' + hex(rpm * 4, 4);
-      case '010B': return '410B' + hex(boostKpa);
-      case '0133': return '413365';
-      case '0111': return '4111' + hex(25 + 20 * sn);
-      case '010D': return '410D' + hex(rpm / DEMO_RATIOS[Math.floor(t / 3.5) % 6]);
-      case '010E': return '410E' + hex((12 + 8 * sn + 64) * 2);
-      case '0105': return '4105' + hex(90 + 40);
-      case '010F': return '410F' + hex(35 + 40);
-      default: return cmd.startsWith('AT') ? 'OK' : 'NO DATA';
     }
+    if (cmd.startsWith('AT')) return 'OK';
+    if (!/^01[0-9A-F]+$/.test(cmd)) return '?';
+    const body = hasDigit ? cmd.slice(2, -1) : cmd.slice(2);
+    if (this.clone && (hasDigit || body.length > 2)) return '?';
+    let payload = '41';
+    for (let i = 0; i < body.length; i += 2) { const f = data[body.slice(i, i + 2)]; if (!f) return 'NO DATA'; payload += body.slice(i, i + 2) + f(); }
+    const nbytes = payload.length / 2;
+    if (nbytes <= 7) return payload;
+    // more than one CAN frame: the ELM327 prints a length line and numbered data lines
+    const lines = [nbytes.toString(16).toUpperCase().padStart(3, '0')];
+    lines.push('0:' + payload.slice(0, 12));
+    for (let i = 12, n = 1; i < payload.length; i += 14, n++) lines.push((n % 16).toString(16).toUpperCase() + ':' + payload.slice(i, i + 14));
+    return lines.join('\r');
   }
 }
 
@@ -349,39 +397,69 @@ function gearOf(rpm, kmh, table) {
   return bd < 0.09 ? String(best + 1) : '-';
 }
 
+const setText = (el, t) => { if (el._t !== t) { el._t = t; el.textContent = t; } };
 let peak = null;
-function render(v) {
+// v = smoothed values for drawing; r = latest raw values (for shift lights, flash and boost peak)
+function render(v, r) {
   const rpm = v.rpm, kmh = v.speed;
-  $('rpmArc').setAttribute('stroke-dasharray', `${(rpm === undefined ? 0 : clamp01(rpm / RPM_MAX)) * 100} 100`);
-  $('rpmv').textContent = rpm === undefined ? '--' : Math.round(rpm);
-  leds.forEach((el, i) => el.classList.toggle('on', rpm !== undefined && rpm >= LED_FROM + (i * (LED_TO - LED_FROM)) / N_LEDS));
-  document.body.classList.toggle('max', rpm !== undefined && rpm >= RPM_FLASH);
-  $('sv').textContent = kmh === undefined ? '--' : Math.round(mph ? kmh * 0.621371 : kmh);
+  const arc = $('rpmArc'), dash = `${((rpm === undefined ? 0 : clamp01(rpm / RPM_MAX)) * 100).toFixed(1)} 100`;
+  if (arc._d !== dash) { arc._d = dash; arc.setAttribute('stroke-dasharray', dash); }
+  setText($('rpmv'), rpm === undefined ? '--' : String(Math.round(rpm)));
+  leds.forEach((el, i) => el.classList.toggle('on', r.rpm !== undefined && r.rpm >= LED_FROM + (i * (LED_TO - LED_FROM)) / N_LEDS));
+  document.body.classList.toggle('max', r.rpm !== undefined && r.rpm >= RPM_FLASH);
+  setText($('sv'), kmh === undefined ? '--' : String(Math.round(mph ? kmh * 0.621371 : kmh)));
   const g = $('gear');
-  if (rpm !== undefined && kmh >= 8) { const r = rpm / kmh; rSmooth = rSmooth === null ? r : rSmooth * 0.8 + r * 0.2; } else rSmooth = null;
+  if (rpm !== undefined && kmh >= 8) { const q = rpm / kmh; rSmooth = rSmooth === null ? q : rSmooth * 0.8 + q * 0.2; } else rSmooth = null;
   if (cal) {
     g.className = 'num cal';
-    g.innerHTML = `CALIBRATING<br>GEAR ${cal.step + 1}<br>hold gear, tap here`;
+    if (g._t !== 'cal' + cal.step) { g._t = 'cal' + cal.step; g.innerHTML = `CALIBRATING<br>GEAR ${cal.step + 1}<br>hold gear, tap here`; }
   } else {
     const demo = link && link.transport.name === 'demo';
     const gv = gearOf(rpm, kmh, demo ? DEMO_RATIOS : ratios);
-    g.textContent = gv === null ? '-' : gv;
+    setText(g, gv === null ? '-' : gv);
     g.className = 'num' + (gv && gv !== '-' && gv !== 'N' ? '' : ' dim');
   }
   const b = v.map !== undefined && v.baro !== undefined ? (v.map - v.baro) * 0.145038 : undefined;
+  const bRaw = r.map !== undefined && v.baro !== undefined ? (r.map - v.baro) * 0.145038 : undefined;
+  if (bRaw !== undefined && (peak === null || bRaw > peak)) peak = bRaw;
   if (b !== undefined) {
-    if (peak === null || b > peak) peak = b;
     const p = clamp01((b - BOOST_MIN) / (BOOST_MAX - BOOST_MIN)), el = $('bfill');
     el.style.left = Math.min(p, ZERO) * 100 + '%'; el.style.width = Math.abs(p - ZERO) * 100 + '%';
     el.className = b < 0 ? 'vac' : (b > 22 ? 'hot' : '');
-    $('bv').textContent = b.toFixed(1);
-    $('bpk').style.left = clamp01((peak - BOOST_MIN) / (BOOST_MAX - BOOST_MIN)) * 100 + '%';
-    $('bpkv').textContent = Math.max(peak, 0).toFixed(1);
+    setText($('bv'), b.toFixed(1));
+    if (peak !== null) {
+      $('bpk').style.left = clamp01((peak - BOOST_MIN) / (BOOST_MAX - BOOST_MIN)) * 100 + '%';
+      setText($('bpkv'), Math.max(peak, 0).toFixed(1));
+    }
+  } else {
+    setText($('bv'), '--'); $('bfill').style.width = '0';
   }
   $('boost').classList.toggle('warn', b !== undefined && b > 22);
   const hot = (v.coolant !== undefined && v.coolant > HOT_COOLANT_C) ? 'COOLANT HOT' : (v.iat !== undefined && v.iat > HOT_IAT_C) ? 'INTAKE HOT' : '';
-  $('hot').textContent = hot; $('hot').classList.toggle('on', !!hot);
+  setText($('hot'), hot); $('hot').classList.toggle('on', !!hot);
 }
+
+// ---- live data: the poller writes samples here; the draw loop smooths them at screen rate ----
+const STALE_FAST_MS = 1500, STALE_SLOW_MS = 20000, SMOOTH_MS = 70;
+const FAST_KEYS = ['rpm', 'speed', 'map'], SLOW_KEYS = ['baro', 'coolant', 'iat'];
+let live = { v: {}, seen: {} };
+const resetLive = () => { live = { v: {}, seen: {} }; };
+const disp = {};
+let lastT = performance.now();
+function frame(now) {
+  requestAnimationFrame(frame);
+  const k = 1 - Math.exp(-(now - lastT) / SMOOTH_MS); lastT = now;
+  const raw = {}, v = {};
+  for (const key of FAST_KEYS) {
+    if (now - (live.seen[key] ?? -1e9) > STALE_FAST_MS) { disp[key] = undefined; continue; }   // no fresh sample: show dashes
+    raw[key] = live.v[key];
+    disp[key] = disp[key] === undefined ? raw[key] : disp[key] + (raw[key] - disp[key]) * k;
+    v[key] = disp[key];
+  }
+  for (const key of SLOW_KEYS) if (now - (live.seen[key] ?? -1e9) <= STALE_SLOW_MS) v[key] = live.v[key];
+  render(v, raw);
+}
+requestAnimationFrame(frame);
 
 function setStatus(text, ok) { $('status').textContent = text; $('dot').className = ok ? 'on' : ''; }
 function msg(t) { $('msg').textContent = t || ''; $('perr').textContent = t || ''; }
@@ -419,19 +497,39 @@ $('gear').onclick = () => {
 
 let link = null, wake = null, session = 0;
 
+function finishLink(my) {
+  if (my !== undefined && my !== session) return;
+  link = null; cal = null; resetLive();
+  setStatus('Not connected', false); document.body.classList.remove('live', 'max');
+  if (wake) { wake.release().catch(() => {}); wake = null; }
+}
+
+// Work out what this adapter/car accepts: reply-count digit and multi-PID requests.
+async function negotiate(elm, supported) {
+  const has = (k) => supported.has('01' + pidCode(k));
+  const caps = { digit: false, multi: false };
+  const tryReq = async (keys, digit) => {
+    try { const got = parseMulti(await elm.send(buildReq(keys, digit))); return keys.every((k) => got[k] !== undefined); } catch { return false; }
+  };
+  if (has('rpm') && has('speed')) {
+    if (await tryReq(['rpm', 'speed'], true)) return { digit: true, multi: true };
+    if (await tryReq(['rpm', 'speed'], false)) return { digit: false, multi: true };
+  }
+  if (has('rpm')) caps.digit = await tryReq(['rpm'], true);
+  return caps;
+}
+
 async function run(transport) {
   const my = ++session;                       // a newer run (e.g. Skip) cancels this one
   setStatus('Connecting…', false); msg('');
+  resetLive();
   const elm = new Elm(transport);
-  let running = true;
-  transport.onDisconnect = () => {
-    running = false; elm.flush('disconnected'); link = null; cal = null;
-    setStatus('Not connected', false); document.body.classList.remove('live', 'max');
-    if (wake) { wake.release().catch(() => {}); wake = null; }
-  };
-  try {
-    await transport.connect();
-    if (my !== session) { try { await transport.disconnect(); } catch {} return; }
+  let gen = 0;                                // bumping this stops the current poll loop
+
+  async function bringUp(first) {
+    const g = ++gen;
+    if (first) await transport.connect(); else await transport.reconnect();
+    if (my !== session) { try { await transport.disconnect(); } catch {} return false; }
     await elm.init();
     const supported = new Set();
     for (const base of [0x00, 0x20, 0x40]) {
@@ -440,42 +538,80 @@ async function run(transport) {
       if (bytes) supportedFrom(base, bytes).forEach((p) => supported.add(p));
     }
     const proto = (await elm.send('ATDP')).replace(/^AUTO,\s*/, '');
-    link = { transport, elm };
-    setStatus(transport.name === 'demo' ? 'Demo' : 'Connected', true); $('dot').title = proto;
-    document.body.classList.add('live');
+    const caps = await negotiate(elm, supported);
+    if (my !== session) return false;
+    link = { transport, elm, caps, stop() {
+      session++; gen++; transport.userClosed = true;
+      try { transport.disconnect(); } catch {}
+      elm.flush('stopped'); finishLink();
+    } };
+    const label = transport.name === 'demo' ? 'Demo' : 'Connected';
+    setStatus(label, true); $('dot').title = proto + (caps.digit ? ' · fast replies' : '') + (caps.multi ? ' · multi-PID' : '');
+    document.body.classList.add('live'); msg('');
     try { wake = await navigator.wakeLock.request('screen'); } catch {}
-    poll(elm, supported, () => running);
+    poll(elm, supported, caps, () => gen === g && my === session, (hz) => setStatus(label + ' · ' + Math.round(hz) + ' Hz', true));
+    return true;
+  }
+
+  transport.onDisconnect = async () => {
+    if (my !== session) return;               // stopped by the user or replaced by a newer run
+    gen++; elm.flush('disconnected');
+    if (!transport.userClosed && transport.canReconnect) {
+      setStatus('Reconnecting…', false);
+      for (let n = 1; n <= 8 && my === session; n++) {
+        await sleep(Math.min(1000 * n, 4000));
+        if (my !== session) return;
+        try { if (await bringUp(false)) return; } catch { setStatus(`Reconnecting… (${n})`, false); }
+      }
+    }
+    finishLink(my);
+  };
+
+  try {
+    await bringUp(true);
   } catch (e) {
     if (my !== session) return;
-    running = false; elm.flush('failed');
+    gen++; elm.flush('failed');
     try { await transport.disconnect(); } catch {}
-    link = null;
-    setStatus('Not connected', false); msg((e.name ? e.name + ': ' : '') + (e.message || String(e)));
+    finishLink(my);
+    msg((e.name ? e.name + ': ' : '') + (e.message || String(e)));
   }
 }
 
-// Fast PIDs every cycle, one slow PID per cycle (round robin). Read-only: only mode 01 requests.
-async function poll(elm, supported, alive) {
-  const v = {}; let n = 0, t = Date.now(), slowIdx = 0;
-  const list = PIDS.filter((p) => supported.has(p.pid));
-  while (alive()) {
-    const slow = list.filter((p) => !p.fast), batch = list.filter((p) => p.fast);
-    if (slow.length) batch.push(slow[slowIdx++ % slow.length]);
-    for (const p of batch) {
+// Read-only: only Mode 01 requests. RPM and speed are asked for twice per cycle, boost once, one slow value per cycle.
+async function poll(elm, supported, caps, alive, onRate) {
+  const has = (k) => supported.has('01' + pidCode(k));
+  const fast = ['rpm', 'speed'].filter(has), slow = SLOW_KEYS.filter(has);
+  let slowIdx = 0, n = 0, t = performance.now();
+  const ask = async (keys) => {
+    const groups = caps.multi ? [keys] : keys.map((k) => [k]);
+    for (const grp of groups) {
       if (!alive()) return;
       try {
-        const b = parseMode01(p.pid, await elm.send(p.pid));
-        if (b && b.length >= p.bytes) v[p.key] = p.f(b);
-        n++;
+        const got = parseMulti(await elm.send(buildReq(grp, caps.digit)));
+        const now = performance.now();
+        for (const k in got) { live.v[k] = got[k]; live.seen[k] = now; }
+        if (got.rpm !== undefined) n++;
       } catch { if (!alive()) return; }
     }
-    render(v);
+  };
+  const map = has('map') ? [['map']] : [];
+  while (alive()) {
+    const nextSlow = slow.length ? [[slow[slowIdx++ % slow.length]]] : [];
+    // multi-PID adapters: [RPM+speed], map, [RPM+speed], one slow value.
+    // one-PID-at-a-time adapters (slow): RPM gets every other request so the shift light stays usable.
+    const seq = caps.multi
+      ? [fast, ...map, fast, ...nextSlow]
+      : [['rpm'], ['speed'], ['rpm'], ...map, ['rpm'], ...nextSlow].filter((g) => g.every(has));
+    for (const grp of seq) { if (!alive()) break; if (grp.length) await ask(grp); }
+    const now = performance.now();
+    if (now - t >= 1000) { if (alive()) onRate(n * 1000 / (now - t)); n = 0; t = now; }
   }
 }
 
 const connectBle = () => {
   closeMenu();
-  if (link) { link.transport.disconnect(); return; }
+  if (link) { link.stop(); return; }
   msg('Opening Bluetooth…');
   try { run(new BleTransport()); } catch (e) { msg('Error: ' + (e.name || '') + ' ' + (e.message || e)); }
 };
