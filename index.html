@@ -9,6 +9,7 @@
 <style>
   @font-face { font-family: "B612"; font-weight: 400 600; font-display: swap; src: url(fonts/b612-400.ttf) format("truetype"); }
   @font-face { font-family: "B612"; font-weight: 700; font-display: swap; src: url(fonts/b612-700.ttf) format("truetype"); }
+  @font-face { font-family: "Chakra Petch"; font-weight: 700; font-display: swap; src: url(fonts/chakra-petch-700.ttf) format("truetype"); }
   :root { --red: #e10600; --amber: #f2a900; --green: #22c55e; --ink: #000; --mute: #7d828b; --txt: #f2f3f5;
     --w: 3.9px; --h: 7.8px; --font: "B612", "DIN Alternate", "Bahnschrift", system-ui, sans-serif; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
@@ -45,6 +46,7 @@
   .nl { fill: #c9ccd2; font-size: 17px; font-weight: 600; dominant-baseline: central; } .nl.rd { fill: #ff4a3d; }
   .num { fill: var(--txt); font-weight: 600; font-variant-numeric: tabular-nums; } .num.big { font-weight: 700; }
   .num.dim { fill: #3a3a40; }
+  .gearn { font-family: "Chakra Petch", var(--font); font-weight: 700; }
   .lbl { fill: var(--mute); font-weight: 600; letter-spacing: 3px; }
   .tag { fill: #4b4f57; font-weight: 600; letter-spacing: 5px; } .tag.alert { fill: #ff4a3d; letter-spacing: 3px; animation: blink .5s steps(1) infinite; }
   .calt { fill: var(--amber); font-weight: 600; letter-spacing: 1px; }
@@ -400,7 +402,7 @@ function makeDial(svg, c) {
 // calibration prompt shown in the middle of the RPM dial
 const CAL_LINES = ['CALIBRATING', 'GEAR', 'hold the gear, tap here'];
 const tach = makeDial($('tach'), { min: 0, max: RPM_MAX, major: 1000, minor: 500, zone: RPM_RED, label: (v) => String(v / 1000),
-  texts: [{ id: 'tag', x: 150, y: 274, size: 12, cls: 'tag', str: 'RALLIART' }, { id: 'gear', x: 150, y: 184, size: 112, cls: 'num big dim', str: '-' },
+  texts: [{ id: 'tag', x: 150, y: 274, size: 12, cls: 'tag', str: 'RALLIART' }, { id: 'gear', x: 150, y: 188, size: 124, cls: 'num big gearn dim', str: '-' },
           { id: 'rpm', x: 150, y: 234, size: 36, cls: 'num', str: '--' }, { id: 'rpml', x: 150, y: 254, size: 13, cls: 'lbl', str: 'RPM' },
           { id: 'c1', x: 150, y: 130, size: 22, cls: 'calt' }, { id: 'c2', x: 150, y: 168, size: 34, cls: 'calt' }, { id: 'c3', x: 150, y: 200, size: 16, cls: 'calt' }] });
 const boostD = makeDial($('boost'), { min: BOOST_MIN, max: BOOST_MAX, major: 5, minor: 2.5, zone: 22, from: 0, zero: true, peak: true,
@@ -451,7 +453,7 @@ function render(v, r) {
     const demo = link && link.transport.name === 'demo';
     const gv = sweep ? '-' : gearOf(rpm, kmh, demo ? DEMO_RATIOS : ratios);
     setText(T.gear, gv === null ? '-' : gv);
-    setCls(T.gear, 'num big' + (gv && gv !== '-' && gv !== 'N' ? '' : ' dim'));
+    setCls(T.gear, 'num big gearn' + (gv && gv !== '-' && gv !== 'N' ? '' : ' dim'));
   }
   // warning replaces the small badge at the top of the RPM dial
   const hot = (v.coolant !== undefined && v.coolant > HOT_COOLANT_C) ? 'COOLANT HOT' : (v.iat !== undefined && v.iat > HOT_IAT_C) ? 'INTAKE HOT' : '';
