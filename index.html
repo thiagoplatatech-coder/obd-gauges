@@ -11,8 +11,11 @@
   @font-face { font-family: "Chakra Petch"; font-weight: 500; font-display: swap; src: url(fonts/chakra-petch-500.ttf) format("truetype"); }
   @font-face { font-family: "Chakra Petch"; font-weight: 600; font-display: swap; src: url(fonts/chakra-petch-600.ttf) format("truetype"); }
   @font-face { font-family: "Chakra Petch"; font-weight: 700; font-display: swap; src: url(fonts/chakra-petch-700.ttf) format("truetype"); }
+  @font-face { font-family: "Saira"; font-weight: 400; font-display: swap; src: url(fonts/saira-400.ttf) format("truetype"); }
+  @font-face { font-family: "Saira"; font-weight: 500; font-display: swap; src: url(fonts/saira-500.ttf) format("truetype"); }
+  @font-face { font-family: "Saira"; font-weight: 600; font-display: swap; src: url(fonts/saira-600.ttf) format("truetype"); }
   :root { --red: #e10600; --amber: #f2a900; --green: #22c55e; --ink: #000; --mute: #7d828b; --txt: #f2f3f5;
-    --w: 3.9px; --h: 7.8px; --font: "Chakra Petch", "Bahnschrift", system-ui, sans-serif; }
+    --w: 3.9px; --h: 7.8px; --font: "Saira", "Bahnschrift", system-ui, sans-serif; --numfont: "Chakra Petch", "Bahnschrift", system-ui, sans-serif; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
   html, body { margin: 0; height: 100%; background: var(--ink); color: var(--txt); overflow: hidden; font-family: var(--font); font-weight: 600; }
   body { position: fixed; top: 0; left: 0; width: 100%; height: 100%; display: flex; flex-direction: column; gap: 8px; padding: 8px 10px; transform-origin: 0 0; }
@@ -45,9 +48,9 @@
   .tk { stroke: #8a8f98; stroke-width: 2; } .tk.mj { stroke: #e6e8ec; stroke-width: 3; } .tk.rd { stroke: #ff4a3d; } .tk.zr { stroke: #fff; stroke-width: 4; }
   .ptr { stroke: #fff; stroke-width: 4; } .pkm { stroke: #ffd24a; stroke-width: 3; }
   .nl { fill: #c9ccd2; font-size: 17px; font-weight: 600; dominant-baseline: central; } .nl.rd { fill: #ff4a3d; }
-  .num { fill: var(--txt); font-weight: 600; font-variant-numeric: tabular-nums; } .num.big { font-weight: 700; }
+  .num { font-family: var(--numfont); fill: var(--txt); font-weight: 600; font-variant-numeric: tabular-nums; } .num.big { font-weight: 700; }
   .num.dim { fill: #3a3a40; }
-  .gearn { font-family: "Chakra Petch", var(--font); font-weight: 700; }
+  .gearn { font-family: var(--numfont); font-weight: 700; }
   .lbl { fill: var(--mute); font-weight: 600; letter-spacing: 3px; }
   .tag { fill: #4b4f57; font-weight: 600; letter-spacing: 5px; } .tag.alert { fill: #ff4a3d; letter-spacing: 3px; animation: blink .5s steps(1) infinite; }
   .calt { fill: var(--amber); font-weight: 600; letter-spacing: 1px; }
@@ -64,7 +67,7 @@
   /* start page: shown until connected or skipped */
   #start { position: absolute; inset: 0; z-index: 4; background: var(--ink); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 20px; text-align: center; }
   body.live #start { display: none; }
-  .sbrand { font-weight: 700; letter-spacing: 6px; font-size: min(calc(var(--w) * 14), calc(var(--h) * 8)); line-height: 1; } .sbrand b { color: var(--red); font-weight: 700; }
+  .sbrand { font-family: var(--numfont); font-weight: 700; letter-spacing: 6px; font-size: min(calc(var(--w) * 14), calc(var(--h) * 8)); line-height: 1; } .sbrand b { color: var(--red); font-weight: 700; }
   .ssub { color: var(--mute); font-size: 14px; letter-spacing: 4px; font-weight: 500; margin-bottom: 14px; }
   .sbtns { display: flex; flex-direction: column; gap: 12px; width: min(340px, 100%); }
   #start .pb { background: var(--red); color: #fff; border: 0; border-radius: 6px; padding: 17px 20px; font: inherit; font-size: 20px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; }
