@@ -417,9 +417,10 @@ $('gear').onclick = () => {
   if (cal.step >= 6) { ratios = cal.got; localStorage.setItem('gearRatios', JSON.stringify(ratios)); cal = null; msg('Gears saved'); }
 };
 
-let link = null, wake = null;
+let link = null, wake = null, session = 0;
 
 async function run(transport) {
+  const my = ++session;                       // a newer run (e.g. Skip) cancels this one
   setStatus('Connecting…', false); msg('');
   const elm = new Elm(transport);
   let running = true;
@@ -430,6 +431,7 @@ async function run(transport) {
   };
   try {
     await transport.connect();
+    if (my !== session) { try { await transport.disconnect(); } catch {} return; }
     await elm.init();
     const supported = new Set();
     for (const base of [0x00, 0x20, 0x40]) {
@@ -444,6 +446,7 @@ async function run(transport) {
     try { wake = await navigator.wakeLock.request('screen'); } catch {}
     poll(elm, supported, () => running);
   } catch (e) {
+    if (my !== session) return;
     running = false; elm.flush('failed');
     try { await transport.disconnect(); } catch {}
     link = null;
@@ -478,7 +481,11 @@ const connectBle = () => {
 };
 window.addEventListener('error', (e) => msg('Page error: ' + e.message));
 window.addEventListener('unhandledrejection', (e) => msg('Error: ' + ((e.reason && (e.reason.name + ' ' + e.reason.message)) || e.reason)));
-const connectDemo = () => { closeMenu(); if (!link) run(new DemoTransport()); };
+const connectDemo = () => {
+  closeMenu(); if (link) return;
+  document.body.classList.add('live');         // leave the start page at once, whatever Bluetooth is doing
+  run(new DemoTransport());
+};
 $('pConn').onclick = connectBle; $('mConn').onclick = connectBle;
 $('pDemo').onclick = connectDemo; $('mDemo').onclick = connectDemo;
 document.addEventListener('visibilitychange', async () => {
