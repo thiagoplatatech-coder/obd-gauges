@@ -22,8 +22,8 @@
   @keyframes blink { 50% { opacity: .2; } }
 
   /* shift lights, edge to edge */
-  #leds { display: grid; grid-template-columns: repeat(12, 1fr); gap: 3px; flex: none; }
-  #leds i { height: 22px; background: #151517; }
+  #leds { display: grid; grid-template-columns: repeat(12, 1fr); gap: 6px; flex: none; padding: 4px 8px; }
+  #leds i { aspect-ratio: 1; border-radius: 50%; background: #17171a; border: 1px solid #2a2a2f; }
   #leds i.on.lg { background: var(--green); } #leds i.on.la { background: var(--amber); } #leds i.on.lr { background: var(--red); }
   body.max #leds i { background: #fff; }
 
@@ -84,7 +84,7 @@
   /* wide (landscape or sideways): boost | RPM + gear | speed */
   body.land { gap: 6px; padding: 6px 10px; }
   body.land main { grid-template-columns: minmax(0, .78fr) minmax(0, 1.3fr) minmax(0, .78fr); grid-template-rows: minmax(0, 1fr); align-content: stretch; row-gap: 0; grid-template-areas: "boost tach speed"; }
-  body.land #leds i { height: 12px; } body.land #bar { min-height: 28px; }
+  body.land #leds { gap: 4px; padding: 0 30%; }  body.land #bar { min-height: 28px; }
   body.land .shint { display: none; } body.land #start { gap: 10px; } body.land .ssub { margin-bottom: 4px; }
   body.land .sbtns { flex-direction: row; width: min(560px, 100%); } body.land .sbtns button { flex: 1; }
 </style>
@@ -345,7 +345,7 @@ function layout() {
 }
 window.addEventListener('resize', layout); window.addEventListener('orientationchange', () => setTimeout(layout, 120));
 
-$('leds').innerHTML = Array.from({ length: N_LEDS }, (_, i) => `<i class="${i < 5 ? 'lg' : i < 9 ? 'la' : 'lr'}"></i>`).join('');
+$('leds').innerHTML = Array.from({ length: N_LEDS }, (_, i) => `<i class="${(l => l < 2 ? 'lg' : l < 4 ? 'la' : 'lr')(Math.floor(Math.abs(i - 5.5)))}"></i>`).join('');
 const leds = [...document.querySelectorAll('#leds i')];
 
 // ---- round dials, drawn as SVG (viewBox 300 x 300, dial centred at 150,150, 270-degree sweep) ----
@@ -400,8 +400,8 @@ function makeDial(svg, c) {
 // calibration prompt shown in the middle of the RPM dial
 const CAL_LINES = ['CALIBRATING', 'GEAR', 'hold the gear, tap here'];
 const tach = makeDial($('tach'), { min: 0, max: RPM_MAX, major: 1000, minor: 500, zone: RPM_RED, label: (v) => String(v / 1000),
-  texts: [{ id: 'tag', x: 150, y: 286, size: 13, cls: 'tag', str: 'RALLIART' }, { id: 'gear', x: 150, y: 184, size: 112, cls: 'num big dim', str: '-' },
-          { id: 'rpm', x: 150, y: 242, size: 36, cls: 'num', str: '--' }, { id: 'rpml', x: 150, y: 262, size: 13, cls: 'lbl', str: 'RPM' },
+  texts: [{ id: 'tag', x: 150, y: 274, size: 12, cls: 'tag', str: 'RALLIART' }, { id: 'gear', x: 150, y: 184, size: 112, cls: 'num big dim', str: '-' },
+          { id: 'rpm', x: 150, y: 234, size: 36, cls: 'num', str: '--' }, { id: 'rpml', x: 150, y: 254, size: 13, cls: 'lbl', str: 'RPM' },
           { id: 'c1', x: 150, y: 130, size: 22, cls: 'calt' }, { id: 'c2', x: 150, y: 168, size: 34, cls: 'calt' }, { id: 'c3', x: 150, y: 200, size: 16, cls: 'calt' }] });
 const boostD = makeDial($('boost'), { min: BOOST_MIN, max: BOOST_MAX, major: 5, minor: 2.5, zone: 22, from: 0, zero: true, peak: true,
   label: (v) => (v % 10 === 0 ? String(v) : null),
@@ -439,7 +439,7 @@ function render(v, r) {
   // RPM dial
   tach.set(rpm);
   setText(tach.t.rpm, rpm === undefined ? '--' : String(Math.round(rpm)));
-  leds.forEach((el, i) => el.classList.toggle('on', r.rpm !== undefined && r.rpm >= LED_FROM + (i * (LED_TO - LED_FROM)) / N_LEDS));
+  leds.forEach((el, i) => el.classList.toggle('on', r.rpm !== undefined && r.rpm >= LED_FROM + Math.floor(Math.abs(i - 5.5)) * (LED_TO - LED_FROM) / 6));
   document.body.classList.toggle('max', !sweep && r.rpm !== undefined && r.rpm >= RPM_FLASH);
   // gear (or the calibration prompt)
   if (rpm !== undefined && kmh >= 8 && !sweep) { const q = rpm / kmh; rSmooth = rSmooth === null ? q : rSmooth * 0.8 + q * 0.2; } else rSmooth = null;
@@ -455,7 +455,7 @@ function render(v, r) {
   }
   // warning replaces the small badge at the top of the RPM dial
   const hot = (v.coolant !== undefined && v.coolant > HOT_COOLANT_C) ? 'COOLANT HOT' : (v.iat !== undefined && v.iat > HOT_IAT_C) ? 'INTAKE HOT' : '';
-  setText(T.tag, hot || 'RALLIART'); setCls(T.tag, hot ? 'tag alert' : 'tag'); T.tag.setAttribute('font-size', hot ? 18 : 13);
+  setText(T.tag, hot || 'RALLIART'); setCls(T.tag, hot ? 'tag alert' : 'tag'); T.tag.setAttribute('font-size', hot ? 16 : 12);
   // boost dial
   const b = v.map !== undefined && v.baro !== undefined ? (v.map - v.baro) * 0.145038 : undefined;
   const bRaw = !sweep && r.map !== undefined && v.baro !== undefined ? (r.map - v.baro) * 0.145038 : undefined;
